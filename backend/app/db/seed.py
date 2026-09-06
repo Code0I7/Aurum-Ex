@@ -3,7 +3,7 @@
 The expense categories are assigned hues from the dataviz skill's validated
 8-slot categorical palette, in the palette's fixed slot order (never
 reordered/cycled) so the dashboard donut chart is colorblind-safe out of the
-box. See CLAUDE.md-adjacent design notes in UPDATES.md for the source.
+box. See the design notes in UPDATES.md for the source.
 """
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
