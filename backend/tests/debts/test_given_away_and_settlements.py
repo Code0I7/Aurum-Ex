@@ -115,6 +115,28 @@ async def test_repayment_lowers_the_spending_it_came_back_to(
     assert money(body["to_people"]) == Decimal("30000.00")
 
 
+async def test_flow_keeps_repayment_separate_from_same_day_purchase(client: AsyncClient, account_id, categories):
+    friend = await _counterparty(client, "Тестовый контрагент")
+    await _move(client, account_id, friend, incoming=False, amount="100", settlement="loan_out",
+                date="2026-02-25")
+    await _move(client, account_id, friend, incoming=True, amount="100", settlement="repayment",
+                date="2026-03-10")
+    purchase = await client.post("/transactions", json=txn_payload(
+        account_id, amount="40", category_id=categories["Groceries"]["id"], date="2026-03-10",
+    ))
+    assert purchase.status_code == 201, purchase.text
+
+    summary = await _summary(client)
+    day = next(point for point in summary["daily"] if point["date"] == "2026-03-10")
+    month = next(point for point in summary["monthly"] if point["month"] == 3)
+    for point in (day, month):
+        assert money(point["income"]) == Decimal("0")
+        assert money(point["settlement_inflow"]) == Decimal("100")
+        assert money(point["expense"]) == Decimal("-60")
+        assert money(point["net"]) == Decimal("60")
+    assert money(summary["real_income"]) == Decimal("0")
+
+
 async def test_borrowing_and_paying_it_back_nets_to_nothing(
     client: AsyncClient, account_id, categories
 ):

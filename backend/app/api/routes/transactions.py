@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
 from app.api.deps import get_session
 from app.models.account import Account
@@ -473,9 +473,31 @@ async def list_transactions(
     # При фильтре по счёту баланс считается для него: иначе у строки
     # перевода в выписке получателя стоял бы остаток отправителя.
     balances = await running_balances(session, [item.id for item in items], account_id)
+    expense_ids = [item.id for item in items if item.type == TransactionType.EXPENSE]
+    funding_rates = {}
+    if expense_ids:
+        funding = aliased(Transaction)
+        base_currency = await get_base_currency(session)
+        # Weight by the amount received. A later top-up must never reprice an earlier purchase.
+        rates = await session.execute(
+            select(Transaction.id, func.sum(funding.amount) / func.sum(funding.transfer_amount))
+            .join(funding, and_(
+                funding.transfer_account_id == Transaction.account_id,
+                funding.transfer_currency == Transaction.currency,
+                funding.currency == base_currency,
+                funding.currency != funding.transfer_currency,
+                funding.type == TransactionType.TRANSFER,
+                funding.transfer_amount > 0,
+                funding.is_excluded.is_(False),
+                or_(funding.date < Transaction.date, and_(funding.date == Transaction.date, funding.id < Transaction.id)),
+            ))
+            .where(Transaction.id.in_(expense_ids))
+            .group_by(Transaction.id)
+        )
+        funding_rates = dict(rates.all())
     rows = [
         TransactionRead.model_validate(item, from_attributes=True).model_copy(
-            update={"balance_after": balances.get(item.id)}
+            update={"balance_after": balances.get(item.id), "funding_rate": funding_rates.get(item.id)}
         )
         for item in items
     ]
@@ -699,7 +721,21 @@ async def update_transaction(
     effective_category_id = updates.get("category_id", transaction.category_id)
     effective_account_id = updates.get("account_id", transaction.account_id)
     effective_transfer_account_id = updates.get("transfer_account_id", transaction.transfer_account_id)
+    if "refunded_amount" in updates and "amount" not in updates:
+        original = transaction.amount
+        if not transaction.is_excluded:
+            original += transaction.refunded_amount
+        refund = updates["refunded_amount"]
+        if refund > original:
+            raise HTTPException(status_code=400, detail="Refund exceeds purchase amount")
+        updates["amount"] = original if refund == original else original - refund
+        updates["is_excluded"] = refund == original
     effective_amount = updates.get("amount", transaction.amount)
+    refund = updates.get("refunded_amount", transaction.refunded_amount)
+    if refund and effective_type != TransactionType.EXPENSE:
+        raise HTTPException(status_code=400, detail="Only purchases support refunds")
+    if refund and updates.get("is_excluded", transaction.is_excluded) and refund != effective_amount:
+        raise HTTPException(status_code=400, detail="Invalid full refund")
     await _ensure_category_matches_type(session, effective_category_id, effective_type)
     violation = transfer_rule_violation(
         type=effective_type,

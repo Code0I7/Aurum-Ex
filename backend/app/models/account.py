@@ -72,6 +72,8 @@ class Account(Base, TimestampMixin):
     opening_balance: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False, default=Decimal("0"))
     # The day the opening balance applies from. Earlier transactions are
     # allowed (imported history), but the running balance starts here.
+    default_tx_fee: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    next_charge_date: Mapped[date_ | None] = mapped_column(Date, nullable=True)
     opening_date: Mapped[date_ | None] = mapped_column(Date, nullable=True)
 
     # Debit cards and cash cannot go below zero in real life, so a balance

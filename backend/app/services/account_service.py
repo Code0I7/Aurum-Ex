@@ -128,6 +128,8 @@ def _to_read(
         bank_id=account.bank_id,
         currency=account.currency,
         opening_balance=account.opening_balance,
+        default_tx_fee=account.default_tx_fee,
+        next_charge_date=account.next_charge_date,
         opening_date=account.opening_date,
         allow_negative=account.allow_negative,
         color=account.color,

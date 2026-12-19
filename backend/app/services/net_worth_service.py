@@ -146,7 +146,7 @@ def _counted_account(
         return nature is AccountNature.LIABILITY
     if kinds is not None:
         return kind in kinds and nature is not AccountNature.LIABILITY
-    return nature is AccountNature.LIABILITY or kind in CASH_ACCOUNT_TYPES
+    return nature is AccountNature.LIABILITY or kind in CASH_ACCOUNT_TYPES or kind is AccountKind.VIRTUAL_CARD
 
 
 async def _cash_cumulative_events(
@@ -155,6 +155,7 @@ async def _cash_cumulative_events(
     kinds: set[AccountKind] | None = None,
     *,
     debt_only: bool = False,
+    excluded_kind: AccountKind | None = None,
 ) -> list[tuple[date_, Decimal]]:
     """Накопительный итог по денежным счетам, день за днём.
 
@@ -193,6 +194,7 @@ async def _cash_cumulative_events(
         acc_id: opening or Decimal("0")
         for acc_id, acc_kind, acc_nature, opening, acc_currency in accounts_result.all()
         if _counted_account(acc_kind, acc_nature, kinds, debt_only)
+        and acc_kind != excluded_kind
         and (acc_currency or "").upper() == target
     }
     cash_account_ids = set(cash_accounts)
@@ -247,6 +249,8 @@ async def _cash_cumulative_events(
     # первой записи.
     events: list[tuple[date_, Decimal]] = []
     running = sum(cash_accounts.values(), Decimal("0"))
+    if not delta_by_date and running:
+        return [(date_.today(), running)]
     for day in sorted(delta_by_date):
         running += delta_by_date[day]
         events.append((day, running))
@@ -591,7 +595,8 @@ async def get_net_worth_summary(
     # природа которых учтена (карта с долгом уменьшает его). Вложения и
     # крипта сюда не входят: продать их можно, но не завтра и не по
     # известной цене.
-    liquid = cash_today
+    liquid_events = await _cash_cumulative_events(session, target, excluded_kind=AccountKind.VIRTUAL_CARD)
+    liquid = liquid_events[-1][1] if liquid_events else Decimal("0")
 
     # Имущество личного пользования. Отдельным запросом по текущим оценкам:
     # class_totals разложены по классам, а личное пользование — другая ось,

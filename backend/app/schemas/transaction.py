@@ -158,6 +158,7 @@ class TransactionFields(BaseModel):
 
     # Запись видна в истории, но в суммы и графики не входит — замена
     # самодельному обнулению количества в исходной таблице.
+    refunded_amount: Decimal = Field(default=Decimal("0"), ge=0, decimal_places=2, max_digits=18)
     is_excluded: bool = False
     # Порядок внутри дня; проставляется сервером, правится перетаскиванием.
     day_order: int = 0
@@ -226,6 +227,10 @@ class TransactionCreate(TransactionBase):
 
     @model_validator(mode="after")
     def _validate_splits(self) -> "TransactionCreate":
+        if self.refunded_amount and self.type != TransactionType.EXPENSE:
+            raise ValueError("Only purchases support refunds")
+        if self.refunded_amount and self.is_excluded and self.refunded_amount != self.amount:
+            raise ValueError("A fully refunded purchase must retain the original amount")
         splits = self.splits or []
         violation = split_rule_violation(
             type=self.type,
@@ -275,6 +280,7 @@ class TransactionUpdate(BaseModel):
     # Вторая сторона транзита: у прихода — для кого, у расхода — чьи деньги.
     transit_party_id: int | None = None
     settlement_kind: SettlementKind | None = None
+    refunded_amount: Decimal = Field(default=Decimal("0"), ge=0, decimal_places=2, max_digits=18)
     is_excluded: bool | None = None
     day_order: int | None = None
     # Omitted -> tags untouched; sent (even as []) -> replaces the full tag set.
@@ -352,6 +358,7 @@ class TransactionRead(TransactionFields):
     # Вторая сторона перевода между валютами: сколько пришло, в чём и
     # сколько это в валюте установки. Пусто у обычного перевода — там
     # пришло ровно столько же, сколько ушло.
+    funding_rate: Decimal | None = None
     transfer_currency: str | None = None
     transfer_amount_base: Decimal | None = None
     description: str | None

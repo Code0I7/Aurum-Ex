@@ -103,6 +103,7 @@ async def get_cash_flow(
     if effective_start is None or effective_end is None:
         return empty
 
+    # Preserve incoming settlements before netting them against spending.
     rows_stmt = (
         select(
             extract("year", Transaction.date).label("year"),
@@ -110,6 +111,7 @@ async def get_cash_flow(
             # В валюте установки: месяц складывает операции всех счетов.
             func.sum(income_amount()).label("income"),
             func.sum(spending_amount()).label("expense"),
+            func.sum(func.greatest(-spending_amount(), 0)).label("settlement_inflow"),
         )
         .where(
             money_flow_only(count_loans),
@@ -122,9 +124,9 @@ async def get_cash_flow(
     )
     rows = (await session.execute(rows_stmt)).all()
 
-    by_month: dict[tuple[int, int], tuple[Decimal, Decimal]] = {}
-    for year, month, income, expense in rows:
-        by_month[(int(year), int(month))] = (income or Decimal("0"), expense or Decimal("0"))
+    by_month: dict[tuple[int, int], tuple[Decimal, Decimal, Decimal]] = {}
+    for year, month, income, expense, settlement_inflow in rows:
+        by_month[(int(year), int(month))] = (income, expense, settlement_inflow)
 
     # Остатки раскладываются по месяцам открытия счетов. Счёт без даты
     # открытия относится к первому месяцу диапазона: «до начала учёта» — это
@@ -141,7 +143,7 @@ async def get_cash_flow(
     points: list[CashFlowPoint] = []
     year, month = effective_start.year, effective_start.month
     while (year, month) <= (effective_end.year, effective_end.month):
-        income, expense = by_month.get((year, month), (Decimal("0"), Decimal("0")))
+        income, expense, settlement_inflow = by_month.get((year, month), (Decimal("0"), Decimal("0"), Decimal("0")))
         opening = opening_by_month.get((year, month), Decimal("0"))
         # Знак решает, в какую сторону попадёт остаток. Счёт, открытый с
         # долгом, — это не отрицательный доход, а расход.
@@ -156,6 +158,7 @@ async def get_cash_flow(
                 income=income,
                 expense=expense,
                 net=income - expense,
+                settlement_inflow=settlement_inflow,
                 opening=opening,
             )
         )
@@ -195,6 +198,7 @@ async def get_daily_flow(
                 Transaction.date,
                 func.sum(income_amount()).label("income"),
                 func.sum(spending_amount()).label("expense"),
+                func.sum(func.greatest(-spending_amount(), 0)).label("settlement_inflow"),
             )
             .where(
                 money_flow_only(count_loans),
@@ -207,9 +211,9 @@ async def get_daily_flow(
         )
     ).all()
 
-    by_day: dict[date_, tuple[Decimal, Decimal]] = {}
-    for day, income, expense in rows:
-        by_day[day] = (income or Decimal("0"), expense or Decimal("0"))
+    by_day: dict[date_, tuple[Decimal, Decimal, Decimal]] = {}
+    for day, income, expense, settlement_inflow in rows:
+        by_day[day] = (income, expense, settlement_inflow)
 
     opening_by_day: dict[date_, Decimal] = defaultdict(Decimal)
     for opening_date, amount, currency in (
@@ -230,7 +234,7 @@ async def get_daily_flow(
     points: list[DayPoint] = []
     day = start_date
     while day <= end_date:
-        income, expense = by_day.get(day, (Decimal("0"), Decimal("0")))
+        income, expense, settlement_inflow = by_day.get(day, (Decimal("0"), Decimal("0"), Decimal("0")))
         opening = opening_by_day.get(day, Decimal("0"))
         # Знак решает сторону, как и у месяца: счёт, открытый с долгом, —
         # это расход, а не отрицательный доход.
@@ -239,7 +243,10 @@ async def get_daily_flow(
         else:
             expense += -opening
         points.append(
-            DayPoint(date=day, income=income, expense=expense, net=income - expense, opening=opening)
+            DayPoint(
+                date=day, income=income, expense=expense, net=income - expense,
+                opening=opening, settlement_inflow=settlement_inflow,
+            )
         )
         day += timedelta(days=1)
     return points

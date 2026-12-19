@@ -32,6 +32,7 @@ async def test_ranking_rolls_up_a_split_into_one_item_with_children(client: Asyn
     resp = await client.get("/reports/category-ranking", params={"kind": "expense"})
     items = {item["name"]: item for item in resp.json()["items"]}
 
+    assert money(resp.json()["average_check"]) == Decimal("100.00")
     assert "Sweets" not in items
     assert money(items["Groceries"]["amount"]) == Decimal("100.00")
     children = {child["name"]: child for child in items["Groceries"]["children"]}

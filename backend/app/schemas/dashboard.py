@@ -75,6 +75,7 @@ class MonthPoint(BaseModel):
     income: Decimal
     expense: Decimal
     net: Decimal
+    settlement_inflow: Decimal = Decimal("0")
 
 
 class DayPoint(BaseModel):
@@ -85,6 +86,7 @@ class DayPoint(BaseModel):
     income: Decimal
     expense: Decimal
     net: Decimal
+    settlement_inflow: Decimal = Decimal("0")
 
 
 class DashboardSummary(BaseModel):

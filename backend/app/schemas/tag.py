@@ -1,8 +1,13 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, StringConstraints
+from typing import Annotated
 
 
 class TagCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=50)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+
+
+class TagArchive(BaseModel):
+    is_archived: bool
 
 
 class TagRead(BaseModel):
@@ -10,3 +15,4 @@ class TagRead(BaseModel):
 
     id: int
     name: str
+    is_archived: bool = False

@@ -9,7 +9,7 @@ from datetime import date as date_
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.category import Category
@@ -172,4 +172,18 @@ async def get_category_ranking_report(
         for row in rows
     ]
 
-    return CategoryRankingReport(start_date=start_date, end_date=end_date, total_amount=total_amount, items=items)
+    average_check = None
+    if kind == CategoryKind.EXPENSE:
+        stmt = select(func.avg(Transaction.amount_base)).where(
+            Transaction.type == TransactionType.EXPENSE, counted_only(), converted_only(),
+        )
+        if start_date is not None:
+            stmt = stmt.where(Transaction.date >= start_date)
+        if end_date is not None:
+            stmt = stmt.where(Transaction.date <= end_date)
+        average_check = await session.scalar(stmt)
+
+    return CategoryRankingReport(
+        start_date=start_date, end_date=end_date, total_amount=total_amount,
+        items=items, average_check=average_check,
+    )
