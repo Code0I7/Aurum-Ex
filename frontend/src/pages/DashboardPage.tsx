@@ -139,7 +139,7 @@ export function DashboardPage() {
           через счёт карточек в коде: их число зависит от данных, и держать
           два места в согласии пришлось бы вручную. */}
       {/* Последняя строка растягивается на всю ширину при любом числе карточек. */}
-      <div className="flex flex-wrap items-start gap-3 sm:gap-4 [&>*]:min-w-0 [&>*]:flex-[1_1_136px] md:[&>*]:basis-[250px] md:[&>*:has(dl)]:basis-[380px] [&>*:has(dl)]:basis-[330px]">
+      <div className="flex flex-wrap items-stretch gap-3 sm:gap-4 [&>*]:min-w-0 [&>*]:flex-[1_1_136px] md:[&>*]:basis-[250px] md:[&>*:has(dl)]:basis-[380px] [&>*:has(dl)]:basis-[330px]">
         <StatCard
           label={t("dashboard.statRealIncomeLabel")}
           value={isLoading ? "…" : formatCurrency(data?.real_income ?? 0)}
