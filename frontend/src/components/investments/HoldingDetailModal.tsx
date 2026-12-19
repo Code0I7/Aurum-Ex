@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -180,11 +181,10 @@ export function HoldingDetailModal({ holdingId, onClose }: HoldingDetailModalPro
                 value={fee}
                 onChange={(event) => setFee(event.target.value)}
               />
-              <Input
-                type="date"
+              <DateField
                 required
                 value={tradeDate}
-                onChange={(event) => setTradeDate(event.target.value)}
+                onValueChange={(iso) => setTradeDate(iso)}
               />
             </div>
             <p className="text-xs text-text-muted">{t("investments.feeHint")}</p>

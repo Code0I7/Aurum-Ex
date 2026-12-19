@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -108,11 +109,10 @@ export function GoalFormModal({ open, onClose, goal }: GoalFormModalProps) {
           </div>
           <div>
             <Label htmlFor="goal-started">{t("goal.form.startedOnLabel")}</Label>
-            <Input
+            <DateField
               id="goal-started"
-              type="date"
               value={form.started_on}
-              onChange={(event) => setForm((prev) => ({ ...prev, started_on: event.target.value }))}
+              onValueChange={(iso) => setForm((prev) => ({ ...prev, started_on: iso }))}
             />
           </div>
         </div>
@@ -122,11 +122,10 @@ export function GoalFormModal({ open, onClose, goal }: GoalFormModalProps) {
             сумме значило бы поставить их вровень по важности. */}
         <div>
           <Label htmlFor="goal-planned">{t("goal.form.plannedOnLabel")}</Label>
-          <Input
+          <DateField
             id="goal-planned"
-            type="date"
             value={form.planned_on}
-            onChange={(event) => setForm((prev) => ({ ...prev, planned_on: event.target.value }))}
+            onValueChange={(iso) => setForm((prev) => ({ ...prev, planned_on: iso }))}
           />
           <p className="mt-1 text-xs text-text-muted">{t("goal.form.plannedOnHint")}</p>
         </div>
@@ -137,11 +136,10 @@ export function GoalFormModal({ open, onClose, goal }: GoalFormModalProps) {
         {isClosed && (
           <div>
             <Label htmlFor="goal-closed">{t("goal.form.closedAtLabel")}</Label>
-            <Input
+            <DateField
               id="goal-closed"
-              type="date"
               value={form.closed_at}
-              onChange={(event) => setForm((prev) => ({ ...prev, closed_at: event.target.value }))}
+              onValueChange={(iso) => setForm((prev) => ({ ...prev, closed_at: iso }))}
             />
             <p className="mt-1 text-xs text-text-muted">{t("goal.form.closedAtHint")}</p>
           </div>

@@ -437,7 +437,7 @@ input:is([type="number"], [inputmode="decimal"]) {
   font-variant-numeric: tabular-nums;
 }
 
-input:is([type="date"], [type="month"], [type="datetime-local"]) {
+input:is([type="month"], [type="datetime-local"]) {
   padding-right: var(--field-icon-inset);
 }
 

@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -183,12 +184,11 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
           </div>
           <div>
             <Label htmlFor="account-opening-date">{t("account.form.openingDateLabel")}</Label>
-            <Input
+            <DateField
               id="account-opening-date"
-              type="date"
               value={form.opening_date}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, opening_date: event.target.value }))
+              onValueChange={(iso) =>
+                setForm((prev) => ({ ...prev, opening_date: iso }))
               }
             />
           </div>
@@ -217,8 +217,8 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
             <Input id="default-tx-fee" type="number" step="0.01" min="0" value={form.default_tx_fee}
               onChange={(event) => setForm((prev) => ({ ...prev, default_tx_fee: event.target.value }))} />
             <Label className="mt-3" htmlFor="next-charge-date">{t("account.nextCharge")}</Label>
-            <Input id="next-charge-date" type="date" value={form.next_charge_date}
-              onChange={(event) => setForm((prev) => ({ ...prev, next_charge_date: event.target.value }))} />
+            <DateField id="next-charge-date" value={form.next_charge_date}
+              onValueChange={(iso) => setForm((prev) => ({ ...prev, next_charge_date: iso }))} />
           </div>
         )}
         {error && <p className="text-sm text-danger">{error}</p>}

@@ -1,7 +1,8 @@
+import { DateField } from "@/components/ui/DateField";
 import { useState } from "react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog } from "@/components/ui/Dialog";
-import { Input, Label, Select } from "@/components/ui/Input";
+import { Label, Select } from "@/components/ui/Input";
 import { ChartTooltipBox } from "@/components/charts/ChartTooltipBox";
 import { useRateHistory } from "@/hooks/useCurrencies";
 import { CURRENCIES } from "@/lib/currency";
@@ -230,12 +231,11 @@ export function RateHistoryModal({ code, onClose }: { code: string | null; onClo
         <div className="border-t border-gridline pt-3">
           <Label htmlFor="rate-on-date">{t("rates.rateOnDate")}</Label>
           <div className="flex flex-wrap items-center gap-3">
-            <Input
+            <DateField
               id="rate-on-date"
-              type="date"
               value={onDate}
               max={isoDate(today)}
-              onChange={(event) => setOnDate(event.target.value)}
+              onValueChange={(iso) => setOnDate(iso)}
               className="w-44"
             />
             <span className="text-sm font-medium tabular-nums">

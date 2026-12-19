@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useState } from "react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import {
@@ -430,10 +431,9 @@ function EditRow({
     // край окна. На узком экране дата с суммой делят первую строку, заметка
     // занимает вторую целиком, кнопки — третью. На широком всё в одну.
     <li className="grid grid-cols-2 items-center gap-2 py-2 sm:grid-cols-[10rem_8rem_minmax(0,1fr)_auto]">
-      <Input
-        type="date"
+      <DateField
         value={date}
-        onChange={(event) => setDate(event.target.value)}
+        onValueChange={(iso) => setDate(iso)}
         className="w-full min-w-0"
       />
       {/* Знак минуса вводится руками, как и при создании: вынос — это тот

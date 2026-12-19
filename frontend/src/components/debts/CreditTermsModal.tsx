@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Combobox } from "@/components/ui/Combobox";
@@ -260,11 +261,10 @@ export function CreditTermsModal({ open, onClose, terms, candidates }: CreditTer
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="credit-closes">{t("debts.closesOn")}</Label>
-            <Input
+            <DateField
               id="credit-closes"
-              type="date"
               value={form.closes_on}
-              onChange={(event) => setForm((prev) => ({ ...prev, closes_on: event.target.value }))}
+              onValueChange={(iso) => setForm((prev) => ({ ...prev, closes_on: iso }))}
             />
           </div>
         </div>
