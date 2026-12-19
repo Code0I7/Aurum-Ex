@@ -60,6 +60,8 @@ pgdata/
 
 # Other
 UPDATES.md
+TODO.md
+DEPLOY.md
 temp/
 
 # Сохранённая сессия для e2e: заводится прогоном, живёт до следующего.
