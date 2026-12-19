@@ -14,6 +14,7 @@ class CategoryRankingChildItem(BaseModel):
     color: str
     icon: str | None
     amount: Decimal
+    transaction_count: int
 
 
 class CategorySpendingPoint(BaseModel):

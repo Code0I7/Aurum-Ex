@@ -38,6 +38,8 @@ async def test_ranking_rolls_up_a_split_into_one_item_with_children(client: Asyn
     children = {child["name"]: child for child in items["Groceries"]["children"]}
     assert money(children["Groceries"]["amount"]) == Decimal("70.00")
     assert money(children["Sweets"]["amount"]) == Decimal("30.00")
+    assert items["Groceries"]["transaction_count"] == 1
+    assert children["Groceries"]["transaction_count"] == children["Sweets"]["transaction_count"] == 1
 
 
 async def test_ranking_item_with_a_single_source_has_no_children(client: AsyncClient, account_id, categories):

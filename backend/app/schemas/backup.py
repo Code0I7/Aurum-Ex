@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
+from app.schemas.transaction_template import TransactionTemplateData as TransactionTemplateBackup
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.enums import (
@@ -628,6 +629,7 @@ class BackupPayload(BaseModel):
     categories: list[CategoryBackup]
     # Defaulted so a backup exported before tags existed still imports
     # cleanly under the same format version.
+    transaction_templates: list[TransactionTemplateBackup] = Field(default_factory=list)
     tags: list[TagBackup] = Field(default_factory=list)
     transactions: list[TransactionBackup]
     # Defaulted so a backup exported before transaction splitting existed

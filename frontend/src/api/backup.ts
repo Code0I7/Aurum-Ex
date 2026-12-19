@@ -1,7 +1,9 @@
+import { migrateTemplates } from "@/api/transactionTemplates";
 import { api } from "@/api/client";
 import { t } from "@/lib/i18n";
 
 export async function exportBackup(): Promise<void> {
+  await migrateTemplates();
   // Прямой fetch, а не request() из api/client.ts: ответ — файл, а не JSON.
   // Заголовок авторизации собирать больше не нужно, сессия живёт в куке —
   // но credentials указать обязательно, иначе браузер её не приложит и

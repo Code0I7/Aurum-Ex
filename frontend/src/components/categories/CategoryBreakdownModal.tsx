@@ -1,3 +1,4 @@
+import { AverageCheck } from "@/components/reports/AverageCheck";
 import { useEffect, useState } from "react";
 import { ChevronLeft, SquareDivide } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -12,6 +13,7 @@ interface CategoryBreakdownChild {
   color: string;
   icon: string | null;
   amount: string;
+  transaction_count?: number;
   /** Разбивка самой строки. Бывает только у строк доли «Прочее»: там
    *  строка — целая категория верхнего уровня, и у неё могут быть свои
    *  подкатегории, как у «Еды» в основном списке. */
@@ -20,6 +22,7 @@ interface CategoryBreakdownChild {
 
 interface CategoryBreakdownModalProps {
   open: boolean;
+  showAverage?: boolean;
   onClose: () => void;
   categoryId: number;
   categoryName: string;
@@ -49,6 +52,7 @@ interface BreakdownLevel {
  * заголовка возвращает на уровень выше. */
 export function CategoryBreakdownModal({
   open,
+  showAverage,
   onClose,
   categoryId,
   categoryName,
@@ -97,12 +101,12 @@ export function CategoryBreakdownModal({
     );
 
   return (
-    <Dialog open={open} onClose={onClose} title={title}>
+    <Dialog wide={showAverage} open={open} onClose={onClose} title={title}>
       <div className="mb-3 flex items-center justify-between border-b border-gridline pb-3 text-sm">
         <span className="text-text-muted">{t("reports.categoryBreakdownTotalLabel")}</span>
         <span className="font-semibold tabular-nums text-text-primary">{formatCurrency(level.totalAmount)}</span>
       </div>
-      <ul className="divide-y divide-gridline">
+      <ul className="@container divide-y divide-gridline">
         {level.children.map((child) => {
           const Icon = getCategoryIcon(child.icon);
           const percent = total ? (Number(child.amount) / total) * 100 : 0;
@@ -120,7 +124,7 @@ export function CategoryBreakdownModal({
               },
             ]);
           return (
-            <li key={child.category_id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+            <li key={child.category_id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2.5 first:pt-0 last:pb-0">
               {anyNested && (
                 <span className="-mr-1 flex h-6 w-6 shrink-0 items-center justify-center">
                   {grandchildren.length > 0 && (
@@ -136,7 +140,7 @@ export function CategoryBreakdownModal({
                 </span>
               )}
               <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                className="hidden @min-[18rem]:flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
                 style={{ backgroundColor: `${child.color}26` }}
               >
                 <Icon size={15} style={{ color: child.color }} />
@@ -147,17 +151,18 @@ export function CategoryBreakdownModal({
                 <button
                   type="button"
                   onClick={openNested}
-                  className="min-w-0 flex-1 truncate text-left text-sm text-text-primary hover:underline"
+                  className="min-w-0 flex-[1_1_6rem] [overflow-wrap:anywhere] text-left text-sm text-text-primary hover:underline"
                 >
                   {label}
                 </button>
               ) : (
-                <span className="min-w-0 flex-1 truncate text-sm text-text-primary">{label}</span>
+                <span className="min-w-0 flex-[1_1_6rem] [overflow-wrap:anywhere] text-sm text-text-primary">{label}</span>
               )}
+              {showAverage && <AverageCheck {...child} />}
               <span className="w-9 shrink-0 text-right text-xs text-text-muted tabular-nums">
                 {percent.toFixed(0)}%
               </span>
-              <span className="shrink-0 text-sm font-medium tabular-nums text-text-primary">
+              <span className="ml-auto min-w-0 text-right text-sm font-medium tabular-nums text-text-primary [overflow-wrap:anywhere] @min-[30rem]:w-24">
                 {formatCurrency(child.amount)}
               </span>
             </li>

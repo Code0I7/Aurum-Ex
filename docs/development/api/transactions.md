@@ -8,7 +8,7 @@ or the original amount with `is_excluded: true` for a full refund.
 
 The transaction list exposes `funding_rate` for foreign currency purchases funded by transfers from
 the base currency. The rate divides the sum paid by the sum received for earlier top-ups of that account.
-The UI stores quick templates without dates in the current browser. Applying a template keeps the selected date.
+Quick templates are saved in PostgreSQL and included in backup exports and restores. GET /transaction-templates lists drafts, POST accepts an array of undated drafts with stable IDs, and DELETE /transaction-templates/{id} removes one. Applying a template keeps the selected date.
 The expense form adds the virtual card’s `default_tx_fee` to a new purchase before submitting its total.
 
 The core resource.

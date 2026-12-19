@@ -648,6 +648,7 @@ export interface CashFlowResponse {
 }
 
 export interface CategoryRankingChildItem {
+  transaction_count: number;
   category_id: number;
   name: string;
   color: string;

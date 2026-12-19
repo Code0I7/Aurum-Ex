@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { TransitByPersonCard } from "@/components/debts/TransitByPersonCard";
 import { SettlementTable } from "@/components/debts/SettlementTable";
 import { CreditList } from "@/components/debts/CreditList";
-import { CreditCalculator, HousingCalculator } from "@/components/debts/CreditCalculator";
+import { CreditCalculator } from "@/components/debts/CreditCalculator";
 import { CreditTermsModal } from "@/components/debts/CreditTermsModal";
 import { PillSelector } from "@/components/layout/PillSelector";
 import { useAccounts } from "@/hooks/useAccounts";
@@ -51,7 +51,7 @@ export function DebtsPage() {
   // Калькулятор вкладкой, а не карточкой в общей ленте: он отвечает на
   // вопрос «брать или не брать», который задают до того, как долг
   // появился, и мешать его с картиной уже случившихся долгов не стоит.
-  const [view, setView] = useState<"debts" | "calculator" | "housing">("debts");
+  const [view, setView] = useState<"debts" | "calculator">("debts");
 
   // Кандидаты на заведение условий — счета-обязательства, у которых условий
   // ещё нет. Счёт с условиями в список не попадает: его правят карандашом на
@@ -73,17 +73,16 @@ export function DebtsPage() {
     setModalOpen(true);
   }
 
-  const viewOptions: Array<{ value: "debts" | "calculator" | "housing"; label: string }> = [
+  const viewOptions: Array<{ value: "debts" | "calculator"; label: string }> = [
     { value: "debts", label: t("debts.viewDebts") },
     { value: "calculator", label: t("credit.calculatorTab") },
-    { value: "housing", label: t("credit.housingTab") },
   ];
 
   if (view !== "debts") {
     return (
       <div className="space-y-5">
         <PillSelector options={viewOptions} value={view} onChange={setView} />
-        {view === "housing" ? <HousingCalculator /> : <CreditCalculator />}
+        <CreditCalculator />
       </div>
     );
   }
