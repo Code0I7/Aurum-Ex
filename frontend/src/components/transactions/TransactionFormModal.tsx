@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { useEffect, useState, type ComponentProps } from "react";
+import { Bookmark, ChevronDown, Plus, X } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { HelpBadge } from "@/components/ui/HelpBadge";
@@ -14,6 +14,7 @@ import {
   useParticipants,
   useStores,
 } from "@/hooks/useDirectories";
+import { useLocalStorageState } from "@/hooks/useLocalStorageState";
 import { TagInput } from "@/components/transactions/TagInput";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
@@ -101,6 +102,8 @@ const EMPTY_FORM = {
   transit_party_id: "",
   // «Не учитывать»: запись остаётся в истории, но выпадает из всех расчётов.
   // Ошибочный перевод, задвоенная строка, тестовая операция.
+  refunded_amount: "",
+  feeIncluded: false,
   is_excluded: false,
 };
 
@@ -140,6 +143,29 @@ function toCents(value: string): number {
   return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0;
 }
 
+function TransactionSelect(props: ComponentProps<typeof Select>) {
+  return (
+    <div className="relative">
+      <Select {...props} className="appearance-none truncate pr-9" />
+      <ChevronDown
+        size={14}
+        aria-hidden="true"
+        className="pointer-events-none absolute right-[13px] top-1/2 -translate-y-1/2 text-text-muted"
+      />
+    </div>
+  );
+}
+
+interface TransactionTemplate {
+  id: string;
+  name: string;
+  form: Omit<typeof EMPTY_FORM, "date">;
+  tags: Tag[];
+  items: TransactionItemInput[];
+  people: PersonRowState[];
+  categories: SplitRowState[];
+}
+
 export function TransactionFormModal({ open, onClose, transaction }: TransactionFormModalProps) {
   const { t, language } = useTranslation();
   const { data: accounts } = useAccounts();
@@ -147,6 +173,9 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
   const createTransaction = useCreateTransaction();
   const updateTransaction = useUpdateTransaction();
 
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const [templates, setTemplates] = useLocalStorageState<TransactionTemplate[]>("aurum:transaction-templates", []);
   const [form, setForm] = useState(EMPTY_FORM);
   // Разбивка между людьми — своим состоянием, как и строки категорий: это
   // список переменной длины, а не поле формы. Пустой список означает
@@ -178,6 +207,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
 
   useEffect(() => {
     if (!open) return;
+    setTemplatesOpen(false);
     if (transaction) {
       const hasSplits = transaction.splits.length > 0;
       setForm({
@@ -185,7 +215,10 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
         account_id: String(transaction.account_id),
         category_id: !hasSplits && transaction.category_id ? String(transaction.category_id) : "",
         transfer_account_id: transaction.transfer_account_id ? String(transaction.transfer_account_id) : "",
-        amount: transaction.amount,
+        amount: !transaction.is_excluded && Number(transaction.refunded_amount) > 0
+          ? ((toCents(transaction.amount) + toCents(transaction.refunded_amount ?? "")) / 100).toFixed(2)
+          : transaction.amount,
+        refunded_amount: Number(transaction.refunded_amount) > 0 ? transaction.refunded_amount ?? "" : "",
         transfer_amount: transaction.transfer_amount ?? "",
         description: transaction.description ?? "",
         date: transaction.date,
@@ -194,7 +227,8 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
         counterparty_id: transaction.counterparty_id ? String(transaction.counterparty_id) : "",
         settlement_kind: transaction.settlement_kind ?? "",
         transit_party_id: transaction.transit_party_id?.toString() ?? "",
-        is_excluded: transaction.is_excluded,
+        feeIncluded: true,
+        is_excluded: transaction.is_excluded && !Number(transaction.refunded_amount),
       });
       setTags(transaction.tags);
       setItems(
@@ -280,7 +314,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
       // всего вторая доля — это «а вот столько было на другое», и остальное
       // остаётся на первой. Уже введённую вручную сумму не трогаем.
       const allocated = prev.reduce((sum, row) => sum + toCents(row.amount), 0);
-      const rest = toCents(form.amount) - allocated;
+      const rest = recordedCents - allocated;
       const filled =
         prev.length === 1 && !prev[0].amount && rest > 0
           ? [{ ...prev[0], amount: (rest / 100).toFixed(2) }]
@@ -338,12 +372,22 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
   // два источника правды про одно и то же расходились бы при каждой правке.
   const isSplit = form.type !== "transfer" && categoryRows.length > 1;
   const splitAllocatedCents = categoryRows.reduce((sum, row) => sum + toCents(row.amount), 0);
-  const splitRemainingCents = toCents(form.amount) - splitAllocatedCents;
+  const feeCents = !form.feeIncluded && form.type === "expense" && sourceAccount?.kind === "virtual_card"
+    ? toCents(sourceAccount.default_tx_fee ?? "") : 0;
+  const grossCents = toCents(form.amount) + feeCents;
+  const refundCents = form.type === "expense" ? toCents(form.refunded_amount) : 0;
+  const fullyRefunded = refundCents > 0 && refundCents === grossCents;
+  const recordedCents = fullyRefunded ? grossCents : grossCents - refundCents;
+  const splitRemainingCents = recordedCents - splitAllocatedCents;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
 
+    if (refundCents > grossCents) {
+      setError(t("transactions.refundTooLarge"));
+      return;
+    }
     if (!form.account_id) {
       setError(t("transactions.form.errorSelectAccount"));
       return;
@@ -402,7 +446,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
         return;
       }
       const allocatedCents = filledRows.reduce((sum, row) => sum + toCents(row.amount), 0);
-      if (allocatedCents !== toCents(form.amount)) {
+      if (allocatedCents !== recordedCents) {
         setError(t("transactions.form.errorSplitMismatch"));
         return;
       }
@@ -430,7 +474,8 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
             ? Number(singleCategory)
             : null,
       transfer_account_id: form.type === "transfer" ? Number(form.transfer_account_id) : null,
-      amount: form.amount,
+      amount: feeCents || refundCents ? (recordedCents / 100).toFixed(2) : form.amount,
+      refunded_amount: (refundCents / 100).toFixed(2),
       // Только когда валюты счетов правда разные: у обычного перевода это
       // была бы копия суммы, а копия однажды разойдётся с оригиналом.
       transfer_amount: crossCurrencyTransfer ? form.transfer_amount : null,
@@ -460,7 +505,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
       // и правда между двумя, и лишнее поле там означало бы третьего.
       transit_party_id:
         isTransit && form.transit_party_id ? Number(form.transit_party_id) : null,
-      is_excluded: form.is_excluded,
+      is_excluded: refundCents ? fullyRefunded : form.is_excluded,
       splits,
       // Позиции без названия не отправляются: пустая строка, добавленная и
       // не заполненная, — не позиция.
@@ -602,6 +647,26 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
     });
   }
 
+  function saveTemplate() {
+    if (!templateName.trim()) return;
+    const { date: _date, ...fields } = form;
+    setTemplates([...templates, {
+      id: newRowKey(), name: templateName.trim(), form: fields, items, tags,
+      people: peopleRows, categories: categoryRows,
+    }]);
+    setTemplatesOpen(false);
+  }
+
+  function applyTemplate(template: TransactionTemplate) {
+    setForm({ ...template.form, date: form.date });
+    setTags(template.tags);
+    setItems(template.items);
+    setPeopleRows(template.people);
+    setCategoryRows(template.categories);
+    setError(null);
+    setTemplatesOpen(false);
+  }
+
   return (
     <Dialog
       wide
@@ -610,41 +675,56 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
       title={transaction ? t("transactions.form.editTitle") : t("transactions.form.newTitle")}
       // Место окна помнится до конца сеанса: операции правят одну за другой,
       // и отодвигать окно от списка на каждую — работа вместо работы.
+      headerAction={<button type="button" className="rounded p-1.5 text-text-muted hover:text-text-primary"
+        aria-label={t("templates.title")} title={t("templates.title")} aria-expanded={templatesOpen}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={() => { setTemplateName(form.description); setTemplatesOpen(!templatesOpen); }}>
+        <Bookmark size={17} />
+      </button>}
       positionKey="transaction-form"
     >
-      <form onSubmit={handleSubmit} className="space-y-3">
+      {templatesOpen && (
+        <section className="mb-3 space-y-2 rounded-lg border border-border p-3">
+          <Label htmlFor="template-name">{t("templates.name")}</Label>
+          <Input id="template-name" value={templateName} maxLength={100} onChange={(event) => setTemplateName(event.target.value)} />
+          <Button type="button" className="h-auto max-w-full whitespace-normal break-words" disabled={!templateName.trim()} onClick={saveTemplate}>{t("templates.save")}</Button>
+          {templates.map((template) => (
+            <div key={template.id} className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="ghost" className="max-w-full break-all whitespace-normal" onClick={() => applyTemplate(template)}>{template.name}</Button>
+              <Button type="button" variant="ghost" onClick={() => setTemplates(templates.filter((item) => item.id !== template.id))}>{t("common.delete")}</Button>
+            </div>
+          ))}
+        </section>
+      )}
+      <form onSubmit={handleSubmit} className="space-y-3 [&_label:not(:has(>input))]:pl-3">
         <div>
-          <Label htmlFor="type">{t("transactions.form.typeLabel")}</Label>
-          <Select
-            id="type"
-            value={form.type}
-            onChange={(event) => {
-              const nextType = event.target.value as TransactionType;
-              setForm((prev) => ({ ...prev, type: nextType, category_id: "" }));
-              // Категории расхода и дохода не пересекаются: оставить
-              // выбранное значило бы отправить чужую категорию.
-              setCategoryRows([emptySplitRow()]);
-              // Разбивка между людьми есть только у расчётов: у покупки
-              // второй стороны нет, и доли там означали бы неизвестно что.
-              if (!SETTLEMENT_TYPES.includes(nextType)) setPeopleRows([]);
-            }}
-          >
-            <option value="expense">{t("transactions.form.typeExpense")}</option>
-            <option value="income">{t("transactions.form.typeIncome")}</option>
-            <option value="transfer">{t("transactions.form.typeTransfer")}</option>
-            {/* Расчёты с людьми двигают баланс, но не считаются заработком
-                или тратой — иначе помощь родителям выглядела бы расходом на
-                себя, а полученное от жены — доходом. */}
-            <option value="external_out">{t("transactions.form.typeExternalOut")}</option>
-            <option value="external_in">{t("transactions.form.typeExternalIn")}</option>
-          </Select>
+          <Label htmlFor="date">{t("transactions.form.dateLabel")}</Label>
+          <Input
+            id="date"
+            type="date"
+            required
+            value={form.date}
+            onChange={(event) => setForm((prev) => ({ ...prev, date: event.target.value }))}
+          />
+          {beforeOpening && (
+            <p className="mt-1 text-xs text-danger">
+              {t("transactions.form.beforeOpening", {
+                date: formatTransactionDate(beforeOpening, true),
+              })}
+            </p>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
+            {feeCents > 0 && <p className="text-xs text-text-muted">{t("transactions.withFee", {
+              fee: formatCurrency(feeCents / 100, sourceAccount?.currency),
+              total: formatCurrency(grossCents / 100, sourceAccount?.currency),
+            })}</p>}
             <Label htmlFor="amount">{t("transactions.form.amountLabel")}</Label>
             <Input
               id="amount"
+              className="text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               type="number"
               step="0.01"
               min="0.01"
@@ -654,42 +734,37 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
             />
           </div>
           <div>
-            <Label htmlFor="date">{t("transactions.form.dateLabel")}</Label>
-            <Input
-              id="date"
-              type="date"
-              required
-              value={form.date}
-              onChange={(event) => setForm((prev) => ({ ...prev, date: event.target.value }))}
-            />
-            {beforeOpening && (
-              <p className="mt-1 text-xs text-danger">
-                {t("transactions.form.beforeOpening", {
-                  date: formatTransactionDate(beforeOpening, true),
-                })}
-              </p>
-            )}
+            <Label htmlFor="type">{t("transactions.form.typeLabel")}</Label>
+            <TransactionSelect
+              id="type"
+              value={form.type}
+              onChange={(event) => {
+                const nextType = event.target.value as TransactionType;
+                setForm((prev) => ({ ...prev, type: nextType, category_id: "" }));
+                // Категории зависят от типа операции, суммы и заметки разбивки можно сохранить.
+                setCategoryRows((rows) => rows.length > 1 && (nextType === "income" || nextType === "expense")
+                  ? rows.map((row) => ({ ...row, category_id: "" }))
+                  : [emptySplitRow()]);
+                // Разбивка между людьми есть только у расчётов: у покупки
+                // второй стороны нет, и доли там означали бы неизвестно что.
+                if (!SETTLEMENT_TYPES.includes(nextType)) setPeopleRows([]);
+              }}
+            >
+              <option value="expense">{t("transactions.form.typeExpense")}</option>
+              <option value="income">{t("transactions.form.typeIncome")}</option>
+              <option value="transfer">{t("transactions.form.typeTransfer")}</option>
+              {/* Расчёты с людьми двигают баланс, но не считаются заработком
+                  или тратой — иначе помощь родителям выглядела бы расходом на
+                  себя, а полученное от жены — доходом. */}
+              <option value="external_out">{t("transactions.form.typeExternalOut")}</option>
+              <option value="external_in">{t("transactions.form.typeExternalIn")}</option>
+            </TransactionSelect>
           </div>
         </div>
 
         <div>
-          <Label htmlFor="description">{t("transactions.form.descriptionLabel")}</Label>
-          {/* Без required. Описание необязательно с beta.4: в исходной
-              таблице это была вторая строка записи, а не заметка, и у
-              большинства покупок сказать сверх категории нечего.
-              Ограничение сняли в схеме, а в форме оно осталось — браузер
-              продолжал требовать текст, которого приложение уже не ждёт. */}
-          <Input
-            id="description"
-            placeholder={t("transactions.form.descriptionPlaceholder")}
-            value={form.description}
-            onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
-          />
-        </div>
-
-        <div>
           <Label htmlFor="account">{t("transactions.form.accountLabel")}</Label>
-          <Select
+          <TransactionSelect
             id="account"
             required
             value={form.account_id}
@@ -703,7 +778,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                 {account.name}
               </option>
             ))}
-          </Select>
+          </TransactionSelect>
         </div>
 
         {isSettlement ? (
@@ -838,7 +913,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
               <LabelWithHelp htmlFor="settlement_kind" hintKey="transactions.form.settlementHint">
                 {t("transactions.form.settlementKindLabel")}
               </LabelWithHelp>
-              <Select
+              <TransactionSelect
                 id="settlement_kind"
                 required
                 value={form.settlement_kind}
@@ -861,7 +936,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                     «получено подарками 50 000» врёт, если это была касса на
                     общий подарок. */}
                 <option value="transit">{t("transactions.form.settlementTransit")}</option>
-              </Select>
+              </TransactionSelect>
             </div>
 
             {/* Чьи это деньги. Одного поля на транзит не хватает: в
@@ -926,7 +1001,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
         ) : form.type === "transfer" ? (
           <div>
             <Label htmlFor="transfer_account">{t("transactions.form.transferAccountLabel")}</Label>
-            <Select
+            <TransactionSelect
               id="transfer_account"
               required
               value={form.transfer_account_id}
@@ -942,7 +1017,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                     {account.name}
                   </option>
                 ))}
-            </Select>
+            </TransactionSelect>
 
             {/* Вторая сумма — только между разными валютами.
 
@@ -977,6 +1052,11 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
         ) : (
           <div>
             <Label htmlFor="category">{t("transactions.form.categoryLabel")}</Label>
+            {isSplit && (
+              <label htmlFor="type" className="block cursor-pointer text-xs text-text-muted">
+                {t("category.form.kindLabel")}: {t(form.type === "income" ? "category.kind.income" : "category.kind.expense")}
+              </label>
+            )}
 
             {/* Один список: одна строка — обычная категория, две и больше —
                 разбивка. Ветки категорий не ограничены ничем: ноутбук и
@@ -1068,7 +1148,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
         {/* Кто и где. Оба поля необязательны и стоят внизу: они уточняют
             запись, а не определяют её, и требовать их при быстром вводе
             значило бы отпугнуть от ввода вообще. */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="participant">{t("transactions.form.participantLabel")}</Label>
             <DirectoryPicker
@@ -1095,6 +1175,18 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
           </div>
         </div>
 
+        {form.type === "expense" && (
+          <div>
+            <Label htmlFor="purchase-refund">{t("transactions.refund")}</Label>
+            <Input id="purchase-refund" type="number" step="0.01" min="0" value={form.refunded_amount}
+              onChange={(event) => setForm((prev) => ({ ...prev, refunded_amount: event.target.value }))} />
+            {refundCents > 0 && (
+              <p className="text-xs text-text-muted">{t("transactions.netPurchase", {
+                amount: formatCurrency((grossCents - refundCents) / 100, sourceAccount?.currency, true),
+              })}</p>
+            )}
+          </div>
+        )}
         {/* «Не учитывать»: запись остаётся в истории, но выпадает из всех
             расчётов. Ошибочный перевод, задвоенная строка, тестовая
             операция — удалять их нельзя, они были, но и считать нельзя. */}
@@ -1104,13 +1196,29 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
-              checked={form.is_excluded}
+              disabled={refundCents > 0}
+              checked={refundCents ? fullyRefunded : form.is_excluded}
               onChange={(event) => setForm((prev) => ({ ...prev, is_excluded: event.target.checked }))}
               className="h-3.5 w-3.5 accent-text-primary"
             />
             <span>{t("transactions.form.excludedLabel")}</span>
           </label>
           <HelpBadge hintKey="transactions.form.excludedHint" />
+        </div>
+
+        <div>
+          <Label htmlFor="description">{t("transactions.form.descriptionLabel")}</Label>
+          {/* Без required. Описание необязательно с beta.4: в исходной
+              таблице это была вторая строка записи, а не заметка, и у
+              большинства покупок сказать сверх категории нечего.
+              Ограничение сняли в схеме, а в форме оно осталось — браузер
+              продолжал требовать текст, которого приложение уже не ждёт. */}
+          <Input
+            id="description"
+            placeholder={t("transactions.form.descriptionPlaceholder")}
+            value={form.description}
+            onChange={(event) => setForm((prev) => ({ ...prev, description: event.target.value }))}
+          />
         </div>
 
         {/* Состав чека — только у трат: у зарплаты нет позиций, а у перевода
@@ -1121,7 +1229,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
 
         {error && <p className="text-sm text-danger">{error}</p>}
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>

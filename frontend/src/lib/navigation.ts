@@ -104,6 +104,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     labelKey: "nav.group.directories",
     items: [
+      { labelKey: "settings.tags", to: "/tags", icon: Tags },
       { labelKey: "nav.categories", to: "/categories", icon: Tags, hintKey: "help.categories" },
       // Единицы отдельным разделом: правят их раз в жизни, но лежали они
       // внизу справочников, и ради одного редкого действия приходилось

@@ -23,14 +23,14 @@ function resolveCurrency(currency: string | null | undefined): string {
 // `currency` defaults to the app's primary currency setting (Settings page)
 // — call sites only need to pass it explicitly when formatting a value known
 // to be in a *different* currency than that setting.
-export function formatCurrency(amount: number | string, currency?: string): string {
+export function formatCurrency(amount: number | string, currency?: string, showCents = getShowCents()): string {
   const value = typeof amount === "string" ? Number(amount) : amount;
   // Копейки — настройка (Настройки → Точное отображение). В самой операции
   // они и есть данные: 36,99, показанные как 37, — уже не то, что
   // записано, и столбец из таких строк не сходится в сумму, а человек ищет
   // ошибку там, где её нет. В годовых итогах они, наоборот, только
   // удлиняют число, поэтому выбор оставлен человеку.
-  const cents = getShowCents() ? 2 : 0;
+  const cents = showCents ? 2 : 0;
   return new Intl.NumberFormat(getIntlLocale(), {
     style: "currency",
     currency: resolveCurrency(currency),

@@ -1,3 +1,5 @@
+import { DebtBalance } from "@/components/dashboard/DebtBalance";
+import { useLocalStorageState } from "@/hooks/useLocalStorageState";
 import { MonthSelector } from "@/components/layout/MonthSelector";
 import { YearSelector } from "@/components/layout/YearSelector";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -50,6 +52,12 @@ export function DashboardPage() {
   const { data: years } = useTransactionYears();
 
   const { data, isLoading, isError } = useDashboardSummary(year, month, range);
+  const [showSpending] = useLocalStorageState("aurum:dashboard-spending", false);
+  const [showDeficit] = useLocalStorageState("aurum:dashboard-deficit", false);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = data?.start_date && data.end_date
+    ? Math.max(0, (Math.min(today, Date.parse(data.end_date)) - Date.parse(data.start_date)) / 86_400_000 + 1)
+    : 0;
   const rate = data ? savingsRate(Number(data.real_income), Number(data.net)) : null;
   // Сколько из расхода ушло людям. Ноль — подписи нет: объяснять нечего.
   const toPeople = data ? Number(data.to_people) : 0;
@@ -88,7 +96,7 @@ export function DashboardPage() {
               сам не знает, с какого дня идёт история. */}
           {data?.start_date && data.end_date && (
             <span className="ml-auto text-xs text-text-muted">
-              {formatTransactionDate(data.start_date, true)} — {formatTransactionDate(data.end_date, true)}
+              {formatTransactionDate(data.start_date, true)} - {formatTransactionDate(data.end_date, true)}
             </span>
           )}
         </div>
@@ -128,25 +136,8 @@ export function DashboardPage() {
           висит половинкой рядом с пустотой. Правило через nth-child, а не
           через счёт карточек в коде: их число зависит от данных, и держать
           два места в согласии пришлось бы вручную. */}
-      {/* Сколько карточек в ряд — решает место, а не точка перелома.
-          Ступенями это не выражается: пятая колонка появлялась уже на 1024,
-          и на карточку оставалось меньше двухсот точек — суммы в семь
-          знаков не помещались. А ступеней нужно было бы столько же, сколько
-          бывает ширин.
-
-          Поэтому колонка объявлена «не уже трёхсот точек, дальше поровну»,
-          и браузер сам укладывает столько, сколько влезло: пять на широком
-          мониторе, три при 200%, две при 300%. На телефоне ступень всё же
-          нужна — там триста точек это вся ширина, и по этому правилу
-          вышла бы одна карточка в ряд вместо двух.
-
-          Последняя карточка, оставшаяся одна в строке, растягивается на всю
-          ширину: на телефоне колонок две, а карточек пять, и пятая иначе
-          висит половинкой рядом с пустотой. Правило через nth-child, а не
-          через счёт карточек в коде: их число зависит от данных, и держать
-          два места в согласии пришлось бы вручную. Выше телефона правило
-          снимается — сколько там колонок, разметка уже не знает. */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] [&>*:last-child:nth-child(odd)]:col-span-2 md:[&>*:last-child:nth-child(odd)]:col-span-1">
+      {/* Последняя строка растягивается на всю ширину при любом числе карточек. */}
+      <div className="flex flex-wrap gap-3 sm:gap-4 [&>*]:min-w-0 [&>*]:flex-[1_1_136px] md:[&>*]:basis-[280px]">
         <StatCard
           label={t("dashboard.statRealIncomeLabel")}
           value={isLoading ? "…" : formatCurrency(data?.real_income ?? 0)}
@@ -168,7 +159,17 @@ export function DashboardPage() {
               ? t("dashboard.statSpentFromPeople", { amount: formatCurrency(-toPeople) })
               : undefined}
           tone="danger"
-        />
+        >
+          {showSpending && data && days > 0 && (
+            <dl className="mt-2 space-y-1 text-xs tabular-nums">
+              <div><dt>{t("dashboard.spendingPerDay")}</dt><dd>{formatCurrency(Number(data.spent) / days)}</dd></div>
+              <div><dt>{t("dashboard.spendingPerHour")}</dt><dd>{formatCurrency(Number(data.spent) / days / 24)}</dd></div>
+            </dl>
+          )}
+          {showDeficit && data && Number(data.spent) > Number(data.real_income) && (
+            <p role="status" className="mt-2 text-xs text-danger">{t("dashboard.periodDeficit", { amount: formatCurrency(Number(data.spent) - Number(data.real_income)) })}</p>
+          )}
+        </StatCard>
         <StatCard
           label={t("dashboard.statNetLabel")}
           value={isLoading ? "…" : formatSignedCurrency(data?.net ?? 0)}
@@ -182,7 +183,7 @@ export function DashboardPage() {
         />
         <StatCard
           label={t("dashboard.statSavingsRateLabel")}
-          value={isLoading ? "…" : rate === null ? "—" : formatPercent(rate)}
+          value={isLoading ? "…" : rate === null ? "-" : formatPercent(rate)}
           hintKey="help.savingsRate"
           tone={rate === null ? "default" : rate >= 0 ? "success" : "danger"}
         />
@@ -195,7 +196,7 @@ export function DashboardPage() {
         <StatCard
           label={t("dashboard.statHourlyLabel")}
           value={
-            isLoading ? "…" : data?.earned_per_hour ? formatCurrency(data.earned_per_hour) : "—"
+            isLoading ? "…" : data?.earned_per_hour ? formatCurrency(data.earned_per_hour) : "-"
           }
           hintKey="help.hourly"
           // Подпись здесь остаётся: число часов меняется вместе с суммой и
@@ -260,7 +261,10 @@ export function DashboardPage() {
         {/* h-full у каждой: сетка растягивает ячейку, но карточка внутри
             остаётся своей высоты, и нижние края в строке расходятся. */}
         <div className="order-2 lg:col-start-2 lg:row-start-1">
-          <AccountBalancesCard accounts={data?.accounts ?? []} className="lg:h-full" />
+          <div className="flex h-full flex-col gap-2">
+            <AccountBalancesCard accounts={data?.accounts ?? []} className="grow" />
+            <DebtBalance />
+          </div>
         </div>
 
         <div className="order-3 lg:col-start-2 lg:row-start-2">

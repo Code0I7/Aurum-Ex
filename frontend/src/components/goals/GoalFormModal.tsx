@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import { Combobox } from "@/components/ui/Combobox";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { Input, Label } from "@/components/ui/Input";
 import { useCreateGoal, useUpdateGoal } from "@/hooks/useGoals";
-import { useAccounts } from "@/hooks/useAccounts";
 import { useTranslation } from "@/lib/i18n";
 import type { Goal } from "@/types";
 
@@ -23,14 +21,12 @@ const EMPTY_FORM = {
   // у той, что ещё копится, сбора не было, и спрашивать его дату значило
   // бы предложить соврать.
   closed_at: "",
-  account_id: "",
 };
 
 export function GoalFormModal({ open, onClose, goal }: GoalFormModalProps) {
   const { t } = useTranslation();
   const createGoal = useCreateGoal();
   const updateGoal = useUpdateGoal();
-  const { data: accounts } = useAccounts(false);
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +40,6 @@ export function GoalFormModal({ open, onClose, goal }: GoalFormModalProps) {
         started_on: goal.started_on ?? "",
         planned_on: goal.planned_on ?? "",
         closed_at: goal.closed_at ?? "",
-        account_id: goal.account_id?.toString() ?? "",
       });
     } else {
       setForm(EMPTY_FORM);
@@ -70,17 +65,13 @@ export function GoalFormModal({ open, onClose, goal }: GoalFormModalProps) {
       // у активной её нет вовсе, и присылать пустую значило бы стирать
       // то, чего не было.
       ...(isClosed ? { closed_at: form.closed_at || null } : {}),
-      // Счёт необязателен: цель можно завести и до того, как решено, откуда
-      // копить. Но пока он не указан, счёт не покажет «отложено» — деньги
-      // обещаны, а откуда возьмутся, неизвестно.
-      account_id: form.account_id ? Number(form.account_id) : null,
     };
 
     try {
       if (goal) {
         await updateGoal.mutateAsync({ id: goal.id, input });
       } else {
-        await createGoal.mutateAsync(input);
+        await createGoal.mutateAsync({ ...input, account_id: null });
       }
       onClose();
     } catch {
@@ -155,20 +146,6 @@ export function GoalFormModal({ open, onClose, goal }: GoalFormModalProps) {
             <p className="mt-1 text-xs text-text-muted">{t("goal.form.closedAtHint")}</p>
           </div>
         )}
-
-        <div>
-          <Label htmlFor="goal-account">{t("goal.form.accountLabel")}</Label>
-          <Combobox
-            id="goal-account"
-            className="mt-1"
-            options={(accounts ?? []).map((account) => ({ value: String(account.id), label: account.name }))}
-            value={form.account_id}
-            onChange={(value) => setForm((prev) => ({ ...prev, account_id: value }))}
-            placeholder={t("goal.form.accountNone")}
-            emptyLabel={t("goal.form.accountNone")}
-          />
-          <p className="mt-1 text-xs text-text-muted">{t("goal.form.accountHint")}</p>
-        </div>
 
         {error && <p className="text-sm text-danger">{error}</p>}
 

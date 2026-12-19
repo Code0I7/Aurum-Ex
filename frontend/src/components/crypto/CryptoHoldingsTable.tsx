@@ -17,7 +17,7 @@ interface CryptoHoldingsTableProps {
 }
 
 function PercentCell({ value }: { value: string | null }) {
-  if (value === null) return <span className="text-text-muted">—</span>;
+  if (value === null) return <span className="text-text-muted">-</span>;
   const num = Number(value);
   const color = num > 0 ? "var(--success)" : num < 0 ? "var(--danger)" : "var(--text-muted)";
   return (
@@ -127,7 +127,7 @@ export function CryptoHoldingsTable({
                   </span>
                 </td>
                 <td className="py-3 pr-3 text-right tabular-nums text-text-primary">
-                  {holding.avg_buy_price !== null ? maskAmount(formatCryptoAmount(holding.avg_buy_price), hidden) : "—"}
+                  {holding.avg_buy_price !== null ? maskAmount(formatCryptoAmount(holding.avg_buy_price), hidden) : "-"}
                 </td>
                 <td className="py-3 pr-3 text-right">
                   {holding.profit_loss !== null && holding.profit_loss_percent !== null ? (
@@ -141,7 +141,7 @@ export function CryptoHoldingsTable({
                       </span>
                     </>
                   ) : (
-                    <span className="text-text-muted">—</span>
+                    <span className="text-text-muted">-</span>
                   )}
                 </td>
                 <td className="py-3 pl-3">

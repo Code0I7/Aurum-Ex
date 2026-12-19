@@ -10,6 +10,7 @@ import { AccountsPage } from "@/pages/AccountsPage";
 import { AdvicePage } from "@/pages/AdvicePage";
 import { BudgetPage } from "@/pages/BudgetPage";
 import { CashFlowPage } from "@/pages/CashFlowPage";
+import { TagsCard } from "@/components/settings/TagsCard";
 import { CategoriesPage } from "@/pages/CategoriesPage";
 import { CryptoPage } from "@/pages/CryptoPage";
 import { CsvImportPage } from "@/pages/CsvImportPage";
@@ -71,6 +72,7 @@ export default function App() {
             <Route path="/directories" element={<DirectoriesPage />} />
             <Route path="/roi" element={<RoiPage />} />
             <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/tags" element={<TagsCard />} />
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/cash-flow" element={<CashFlowPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />

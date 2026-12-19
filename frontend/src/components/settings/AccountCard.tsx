@@ -50,7 +50,7 @@ export function AccountCard() {
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-text-muted">
-            {t("auth.signedInAs")} <span className="font-medium text-text-primary">{auth?.username ?? "—"}</span>
+            {t("auth.signedInAs")} <span className="font-medium text-text-primary">{auth?.username ?? "-"}</span>
           </p>
           <Button variant="secondary" onClick={() => void logout()}>
             {t("auth.signOut")}

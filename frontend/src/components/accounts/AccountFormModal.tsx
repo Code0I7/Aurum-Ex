@@ -15,7 +15,7 @@ interface AccountFormModalProps {
   account?: AccountWithBalance | null;
 }
 
-const ACCOUNT_KINDS: AccountKind[] = ["checking", "savings", "credit_card", "cash", "investment", "crypto", "loan", "other"];
+const ACCOUNT_KINDS: AccountKind[] = ["checking", "savings", "credit_card", "virtual_card", "cash", "investment", "crypto", "loan", "other"];
 
 const EMPTY_FORM = {
   name: "",
@@ -24,6 +24,8 @@ const EMPTY_FORM = {
   bank_id: "",
   opening_balance: "",
   opening_date: "",
+  default_tx_fee: "",
+  next_charge_date: "",
 };
 
 export function AccountFormModal({ open, onClose, account }: AccountFormModalProps) {
@@ -51,6 +53,8 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
             // начального остатка одно и то же.
             opening_balance:
               Number(account.opening_balance) !== 0 ? String(account.opening_balance) : "",
+            default_tx_fee: account.default_tx_fee ?? "",
+            next_charge_date: account.next_charge_date ?? "",
             opening_date: account.opening_date ?? "",
           }
         : { ...EMPTY_FORM, currency }
@@ -75,6 +79,8 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
       bank_id: form.bank_id ? Number(form.bank_id) : null,
       opening_balance: form.opening_balance.trim() === "" ? "0" : form.opening_balance,
       opening_date: form.opening_date || null,
+      default_tx_fee: form.kind === "virtual_card" ? form.default_tx_fee || null : null,
+      next_charge_date: form.kind === "virtual_card" ? form.next_charge_date || null : null,
     };
 
     try {
@@ -205,6 +211,16 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
           />
         </div>
 
+        {form.kind === "virtual_card" && (
+          <div>
+            <Label htmlFor="default-tx-fee">{t("account.defaultFee")}</Label>
+            <Input id="default-tx-fee" type="number" step="0.01" min="0" value={form.default_tx_fee}
+              onChange={(event) => setForm((prev) => ({ ...prev, default_tx_fee: event.target.value }))} />
+            <Label htmlFor="next-charge-date">{t("account.nextCharge")}</Label>
+            <Input id="next-charge-date" type="date" value={form.next_charge_date}
+              onChange={(event) => setForm((prev) => ({ ...prev, next_charge_date: event.target.value }))} />
+          </div>
+        )}
         {error && <p className="text-sm text-danger">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-2">

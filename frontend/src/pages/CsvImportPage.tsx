@@ -86,12 +86,12 @@ export function CsvImportPage() {
 
       const isoDate = parseDateWithFormat(rawDate, dateFormat);
       if (!isoDate) {
-        skippedRows.push({ row: rowNumber, reason: t("transactions.import.errorBadDate", { value: rawDate || "—" }) });
+        skippedRows.push({ row: rowNumber, reason: t("transactions.import.errorBadDate", { value: rawDate || "-" }) });
         return;
       }
       const amount = parseAmount(rawAmount);
       if (amount === null || amount === 0) {
-        skippedRows.push({ row: rowNumber, reason: t("transactions.import.errorBadAmount", { value: rawAmount || "—" }) });
+        skippedRows.push({ row: rowNumber, reason: t("transactions.import.errorBadAmount", { value: rawAmount || "-" }) });
         return;
       }
       const description = rawDescription || rawMerchant;
@@ -359,7 +359,7 @@ export function CsvImportPage() {
                             <td className="whitespace-nowrap px-3 py-1.5 text-text-secondary">
                               {categories?.find((c) => c.id === item.category_id)
                                 ? translateCategoryName(categories.find((c) => c.id === item.category_id)!.name)
-                                : "—"}
+                                : "-"}
                             </td>
                             <td
                               className={`whitespace-nowrap px-3 py-1.5 text-right tabular-nums ${

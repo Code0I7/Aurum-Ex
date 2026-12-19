@@ -129,7 +129,7 @@ export function DateRangeSelector({ years, value, onChange }: DateRangeSelectorP
         }
         className={field}
       />
-      <span className="text-sm text-text-muted">–</span>
+      <span className="text-sm text-text-muted">-</span>
       <input
         type="date"
         value={value.to}

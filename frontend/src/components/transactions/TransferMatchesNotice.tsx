@@ -68,7 +68,7 @@ function mergedRoute(match: TransferMatch) {
   return {
     date: match.keep.date,
     from: match.keep.account_name,
-    to: match.keep.transfer_account_name ?? "—",
+    to: match.keep.transfer_account_name ?? "-",
   };
 }
 

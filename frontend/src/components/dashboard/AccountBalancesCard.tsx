@@ -5,6 +5,7 @@ import { ChartTooltipBox } from "@/components/charts/ChartTooltipBox";
 import { AccountDetailsModal } from "@/components/dashboard/AccountDetailsModal";
 import { useTranslation } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/format";
+import { formatGoalShortfall } from "@/lib/goalShortfall";
 import { useReservations } from "@/hooks/useGoals";
 import { currentZoom, layoutViewport } from "@/lib/scale";
 import { useNetWorthSummary } from "@/hooks/useNetWorth";
@@ -93,6 +94,7 @@ export function AccountBalancesCard({
           {accounts.map((account) => {
             const balance = Number(account.balance);
             const reserved = Number(account.reserved);
+            const shortfall = formatGoalShortfall(account);
             return (
               <li key={account.account_id} className="py-2">
                 {/* Вся строка — кнопка: на телефоне цель для пальца должна
@@ -101,7 +103,7 @@ export function AccountBalancesCard({
                   type="button"
                   onClick={() => setDetailed(account)}
                   title={t("dashboard.accountDetails")}
-                  className="flex w-full items-center justify-between gap-3 text-left"
+                  className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-start gap-x-3 text-left"
                 >
                 <span className="min-w-0">
                   <span className="block truncate text-sm">{account.name}</span>
@@ -109,7 +111,7 @@ export function AccountBalancesCard({
                       есть: у большинства счетов резерва нет, и пустая строка
                       растянула бы список без пользы. */}
                   {reserved > 0 && (
-                    <span className="block text-xs text-text-muted">
+                    <span className="block text-xs text-text-muted [overflow-wrap:anywhere]">
                       {t("dashboard.reservedAvailable", {
                         reserved: formatCurrency(reserved, account.currency),
                         available: formatCurrency(account.available, account.currency),
@@ -118,7 +120,7 @@ export function AccountBalancesCard({
                   )}
                 </span>
                 <span
-                  className="shrink-0 text-sm font-medium tabular-nums"
+                  className="min-w-0 text-right text-sm font-medium tabular-nums [overflow-wrap:anywhere]"
                   style={{ color: balance < 0 ? "var(--danger)" : "var(--text-primary)" }}
                 >
                   {formatCurrency(balance, account.currency)}
@@ -131,6 +133,11 @@ export function AccountBalancesCard({
                     </span>
                   )}
                 </span>
+                {shortfall && (
+                  <span className="col-span-2 mt-1 text-xs font-medium text-danger tabular-nums [overflow-wrap:anywhere]">
+                    {t("dashboard.goalShortfall")} {shortfall}
+                  </span>
+                )}
                 </button>
                 <AccountBar
                   balance={balance}
@@ -172,8 +179,8 @@ export function AccountBalancesCard({
  * Долг — сплошной красный во всю свою длину. Отрезков на нём не бывает:
  * отложить с кредитки нельзя.
  *
- * Сверх остатка отрезки не рисуются: отложить больше, чем лежит на счёте,
- * нельзя, и доля считается от самого остатка.
+ * После траты остаток может стать меньше резерва. Полоса ограничена
+ * остатком, а нехватку показываем числом над ней.
  *
  * Соседние цели разделяются вырезом цветом карточки, а не оттенком:
  * оттенок по номеру означал бы, что отрезок меняет цвет от появления

@@ -4,6 +4,7 @@ export type AccountKind =
   | "checking"
   | "savings"
   | "credit_card"
+  | "virtual_card"
   | "cash"
   | "investment"
   | "crypto"
@@ -42,6 +43,8 @@ export interface Account {
   currency: string;
   // Деньги, лежавшие на счёте до первой записи. Часть баланса, но не доход.
   opening_balance: string;
+  default_tx_fee?: string | null;
+  next_charge_date?: string | null;
   opening_date: string | null;
   allow_negative: boolean;
   color: string | null;
@@ -120,6 +123,7 @@ export interface CategoryUpdateInput {
 }
 
 export interface Tag {
+  is_archived?: boolean;
   id: number;
   name: string;
 }
@@ -185,6 +189,8 @@ export interface Counterparty {
 }
 
 export interface Transaction {
+  refunded_amount?: string;
+  funding_rate?: string | null;
   id: number;
   uuid: string;
   account_id: number;
@@ -266,6 +272,7 @@ export interface TransactionCounterpartySplitInput {
 }
 
 export interface TransactionInput {
+  refunded_amount?: string;
   account_id: number;
   /** Сколько пришло на счёт получателя, в его валюте. Обязательно для
    *  перевода между разными валютами, не нужно во всех остальных случаях. */
@@ -403,6 +410,7 @@ export interface DashboardMonthPoint {
   income: string;
   expense: string;
   net: string;
+  settlement_inflow: string;
 }
 
 /** День внутри выбранного месяца. Приходит только когда выбран месяц. */
@@ -411,6 +419,7 @@ export interface DashboardDayPoint {
   income: string;
   expense: string;
   net: string;
+  settlement_inflow: string;
 }
 
 export interface DashboardSummary {
@@ -622,6 +631,7 @@ export interface CashFlowPoint {
   income: string;
   expense: string;
   net: string;
+  settlement_inflow: string;
   // Начальный остаток счетов, открытых в этом месяце. Уже входит в income
   // (или в expense, если отрицателен).
   opening: string;
@@ -657,6 +667,7 @@ export interface CategoryRankingItem {
 }
 
 export interface CategoryRankingReport {
+  average_check: string | null;
   start_date: string | null;
   end_date: string | null;
   total_amount: string;

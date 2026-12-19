@@ -112,7 +112,7 @@ function PerformerTile({
   if (entry === null) {
     return (
       <StatTile label={label}>
-        <p className="text-lg font-semibold text-text-muted">—</p>
+        <p className="text-lg font-semibold text-text-muted">-</p>
       </StatTile>
     );
   }

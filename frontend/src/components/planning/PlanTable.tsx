@@ -194,7 +194,7 @@ function Cell({
       // Ноль намеренно прочерк: пустая клетка читается быстрее, чем поле
       // нулей, а «плана не было» и «план ноль» — одно и то же.
     >
-      {value === 0 ? <span className="text-text-muted">—</span> : formatCurrency(value)}
+      {value === 0 ? <span className="text-text-muted">-</span> : formatCurrency(value)}
     </td>
   );
 }

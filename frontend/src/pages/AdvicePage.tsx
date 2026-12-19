@@ -40,6 +40,12 @@ function adviceMessage(item: AdviceItem, t: ReturnType<typeof useTranslation>["t
       const diff = Number(item.params.diff);
       return t("advice.savingsRateTrend", { rate: item.params.rate, diff: `${diff > 0 ? "+" : ""}${diff}` });
     }
+    case "budget_near_limit":
+    case "budget_over_limit":
+      return t(item.key === "budget_near_limit" ? "advice.budgetNearLimit" : "advice.budgetOverLimit", {
+        category: translateCategoryName(String(item.params.category)),
+        amount: formatCurrency(Number(item.params.amount)),
+      });
     default:
       return item.key;
   }

@@ -194,7 +194,7 @@ export function SpreadsheetImportPage() {
                 <ul className="max-h-48 space-y-0.5 overflow-y-auto text-xs text-text-muted">
                   {plan.issues.slice(0, 50).map((issue) => (
                     <li key={`${issue.row}-${issue.reason}`}>
-                      {t("spreadsheet.issueRow", { row: issue.row })} — {issue.reason} {issue.detail}
+                      {t("spreadsheet.issueRow", { row: issue.row })} - {issue.reason} {issue.detail}
                     </li>
                   ))}
                 </ul>

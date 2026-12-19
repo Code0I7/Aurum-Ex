@@ -13,8 +13,7 @@ interface TagInputProps {
 // Free-text, multi-select tag picker with inline create — types like an
 // autocomplete, Enter either picks the top matching existing tag or creates
 // a new one (the backend dedupes case-insensitively either way, see
-// routes/tags.py). No dedicated tag-management page yet: renaming/deleting a
-// tag globally isn't exposed here, only removing it from this transaction.
+// routes/tags.py). Global tag changes belong in the directory.
 export function TagInput({ value, onChange }: TagInputProps) {
   const { t } = useTranslation();
   const { data: allTags } = useTags();
@@ -27,7 +26,7 @@ export function TagInput({ value, onChange }: TagInputProps) {
   const selectedIds = new Set(value.map((tag) => tag.id));
   const trimmedQuery = query.trim();
   const suggestions = (allTags ?? [])
-    .filter((tag) => !selectedIds.has(tag.id))
+    .filter((tag) => !tag.is_archived && !selectedIds.has(tag.id))
     .filter((tag) => (trimmedQuery ? tag.name.toLowerCase().includes(trimmedQuery.toLowerCase()) : true))
     .slice(0, 8);
   const exactMatch = (allTags ?? []).find((tag) => tag.name.toLowerCase() === trimmedQuery.toLowerCase());
@@ -46,7 +45,7 @@ export function TagInput({ value, onChange }: TagInputProps) {
   async function commitQuery() {
     if (!trimmedQuery) return;
     if (exactMatch) {
-      addTag(exactMatch);
+      if (!exactMatch.is_archived && !selectedIds.has(exactMatch.id)) addTag(exactMatch);
       return;
     }
     const created = await createTag.mutateAsync(trimmedQuery);

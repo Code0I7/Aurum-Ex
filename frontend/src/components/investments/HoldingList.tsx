@@ -56,7 +56,7 @@ export function HoldingList({ items, onOpen }: HoldingListProps) {
                   {formatQuantity(holding.quantity)} ×{" "}
                   {holding.average_cost
                     ? formatCurrency(holding.average_cost, holding.currency)
-                    : "—"}
+                    : "-"}
                   {realised !== 0 && ` · ${t("investments.realisedShort")} ${formatSignedCurrency(realised)}`}
                 </span>
               </span>
@@ -67,7 +67,7 @@ export function HoldingList({ items, onOpen }: HoldingListProps) {
                 <span className="block text-sm font-medium tabular-nums">
                   {/* В валюте самой бумаги: акция, купленная за доллары,
                       стоит столько долларов. */}
-                  {holding.value === null ? "—" : formatCurrency(holding.value, holding.currency)}
+                  {holding.value === null ? "-" : formatCurrency(holding.value, holding.currency)}
                 </span>
                 {unrealised !== null && (
                   <span

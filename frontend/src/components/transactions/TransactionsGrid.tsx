@@ -6,16 +6,16 @@ import { useCounterparties, useParticipants, useStores } from "@/hooks/useDirect
 import { categoryPath } from "@/lib/categoryLabels";
 import { ElidedText } from "@/components/ui/ElidedText";
 import { getCategoryIcon } from "@/lib/icons";
-import { formatCurrency, formatDayHeading, formatTransactionDate } from "@/lib/format";
+import { formatCurrency, formatRate, formatDayHeading, formatTransactionDate } from "@/lib/format";
 import { AccountStartLabel, type AccountStart } from "@/components/transactions/AccountStartRow";
-import { dayHoursForDate, formatWorkCost, formatWorkHours, rateForDate } from "@/lib/hours";
+import { dayHoursForDate, formatWorkCost, formatWorkHours, rateForDate, workCostAmount } from "@/lib/hours";
 import { HintBubble } from "@/components/ui/HintBubble";
 import { useHourlyRates } from "@/hooks/usePlans";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { amountColorClass, amountSign } from "@/lib/transactionAmount";
 import { COLUMNS, type ColumnId, type ColumnLayout } from "@/components/transactions/columns";
-import { groupTransactions } from "@/components/transactions/grouping";
+import { groupTransactions, type TransactionGroup } from "@/components/transactions/grouping";
 import { useRowDrag, type DragUnit, type RowMeta } from "@/components/transactions/useRowDrag";
 import type { Transaction } from "@/types";
 
@@ -260,7 +260,7 @@ export function TransactionsGrid({
     return <p className="py-12 text-center text-sm text-text-muted">{t("transactions.noneFound")}</p>;
   }
 
-  const renderCell = (column: ColumnId, tx: Transaction, group?: { count: number; total: number }) => {
+  const renderCell = (column: ColumnId, tx: Transaction, group?: TransactionGroup) => {
     switch (column) {
       case "date":
         return <span className="tabular-nums text-text-muted">{formatTransactionDate(tx.date)}</span>;
@@ -288,7 +288,7 @@ export function TransactionsGrid({
             <span className={cn("truncate", tx.is_excluded && "line-through opacity-60")}>{tx.description}</span>
             {group && (
               <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-xs tabular-nums text-text-muted">
-                ×{group.count}
+                ×{group.items.length}
               </span>
             )}
           </span>
@@ -313,7 +313,7 @@ export function TransactionsGrid({
             />
           );
         }
-        if (!tx.category) return "—";
+        if (!tx.category) return "-";
         const CategoryIcon = getCategoryIcon(tx.category.icon);
         return (
           <span className="flex items-center gap-1.5">
@@ -355,7 +355,7 @@ export function TransactionsGrid({
         return (
           <span
             className={cn(
-              "tabular-nums",
+              "block w-full text-right tabular-nums",
               tx.is_excluded && "line-through opacity-60",
               // Перевод без своего цвета: строка сетки уже окрашена,
               // и серый у одной колонки выбивался бы из ряда.
@@ -375,6 +375,14 @@ export function TransactionsGrid({
             {tx.transfer_amount !== null && tx.transfer_currency !== null ? (
               <span className="block text-xs font-normal text-text-muted">
                 → {formatCurrency(tx.transfer_amount, tx.transfer_currency)}
+                {Number(tx.transfer_amount) > 0 && tx.currency !== tx.transfer_currency && (
+                  <span className="block">1 {tx.transfer_currency} = {formatRate(Number(tx.amount) / Number(tx.transfer_amount), tx.currency)}</span>
+                )}
+              </span>
+            ) : tx.funding_rate && !group ? (
+              <span className="block text-xs font-normal text-text-muted">
+                {formatCurrency(Number(amount) * Number(tx.funding_rate), base)}
+                <span className="block">{t("transactions.fundingRate")}: 1 {tx.currency} = {formatRate(tx.funding_rate, base)}</span>
               </span>
             ) : tx.currency !== base ? (
               <span className="block text-xs font-normal text-text-muted">
@@ -391,11 +399,12 @@ export function TransactionsGrid({
         // Цена в рублях привычна и потому почти не ощущается; цена в рабочих
         // днях ощущается сразу. Ставка берётся за месяц операции: за четыре
         // года заработок меняется втрое.
-        const amount = group ? group.total : tx.amount;
+        const amount = workCostAmount(group?.items ?? [tx]);
+        if (amount === null) return <span className="text-text-muted">-</span>;
         const rate = rateForDate(rates, tx.date);
         const cost = formatWorkCost(amount, rate, dayHoursForDate(rates, tx.date));
         return cost === null ? (
-          <span className="text-text-muted">—</span>
+          <span className="text-text-muted">-</span>
         ) : (
           // Часы — в пузыре над числом: в колонку они не влезают, а точное
           // число прятать нельзя. Дни отвечают «сколько это в моей работе».
@@ -408,7 +417,7 @@ export function TransactionsGrid({
       case "balance":
         // Баланс приходит только в списке; в ответе на правку его нет.
         return tx.balance_after === null ? (
-          "—"
+          "-"
         ) : (
           <span className={cn("tabular-nums", Number(tx.balance_after) < 0 && "text-danger")}>
             {formatCurrency(tx.balance_after, tx.account.currency)}
@@ -416,21 +425,21 @@ export function TransactionsGrid({
         );
 
       case "participant":
-        return tx.participant_id ? (nameById.participant.get(tx.participant_id) ?? "—") : "—";
+        return tx.participant_id ? (nameById.participant.get(tx.participant_id) ?? "-") : "-";
       case "store":
-        return tx.store_id ? (nameById.store.get(tx.store_id) ?? "—") : "—";
+        return tx.store_id ? (nameById.store.get(tx.store_id) ?? "-") : "-";
       case "counterparty":
-        return tx.counterparty_id ? (nameById.counterparty.get(tx.counterparty_id) ?? "—") : "—";
+        return tx.counterparty_id ? (nameById.counterparty.get(tx.counterparty_id) ?? "-") : "-";
 
       case "tags":
-        return tx.tags.length ? tx.tags.map((tag) => tag.name).join(", ") : "—";
+        return tx.tags.length ? tx.tags.map((tag) => tag.name).join(", ") : "-";
       case "currency":
         return tx.currency;
       case "uuid":
         return <span className="font-mono text-[11px] text-text-muted">{tx.uuid}</span>;
 
       default:
-        return "—";
+        return "-";
     }
   };
 
@@ -585,16 +594,10 @@ export function TransactionsGrid({
                           ) : (
                             <ChevronRight size={13} className="shrink-0 text-accent/70" />
                           )}
-                          {renderCell(column.id, groupRow.head, {
-                            count: groupRow.items.length,
-                            total: groupRow.total,
-                          })}
+                          {renderCell(column.id, groupRow.head, groupRow)}
                         </span>
                       ) : (
-                        renderCell(column.id, groupRow.head, {
-                          count: groupRow.items.length,
-                          total: groupRow.total,
-                        })
+                        renderCell(column.id, groupRow.head, groupRow)
                       )}
                     </td>
                   ))}

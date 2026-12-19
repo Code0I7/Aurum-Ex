@@ -74,7 +74,7 @@ export function SettlementTable({ items, transit = [] }: SettlementTableProps) {
                 )}
                 <td className="py-2.5 px-3 text-right tabular-nums text-text-muted">{item.operations}</td>
                 <td className="py-2.5 px-3 text-right tabular-nums text-text-muted">
-                  {item.last_date ? formatTransactionDate(item.last_date, true) : "—"}
+                  {item.last_date ? formatTransactionDate(item.last_date, true) : "-"}
                 </td>
                 <td className="py-2.5 pl-3 text-right">
                   <BalanceCell balance={item.balance} mixed={item.mixed_currencies} />
@@ -169,7 +169,7 @@ function TransitCell({ row }: { row?: TransitPerson }) {
   const { t } = useTranslation();
   // Прочерк, а не ноль: ноль здесь означает «сошлось», то есть что транзит
   // был и разошёлся в ноль, — а у этого человека его не было вовсе.
-  if (!row) return <span className="text-text-muted">—</span>;
+  if (!row) return <span className="text-text-muted">-</span>;
 
   const balance = Number(row.balance);
   if (balance === 0) {

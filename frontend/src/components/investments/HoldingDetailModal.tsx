@@ -84,12 +84,12 @@ export function HoldingDetailModal({ holdingId, onClose }: HoldingDetailModalPro
               value={
                 holding.average_cost
                   ? formatCurrency(holding.average_cost, holding.currency)
-                  : "—"
+                  : "-"
               }
             />
             <Cell
               label={t("investments.unrealised")}
-              value={holding.unrealised === null ? "—" : formatSignedCurrency(holding.unrealised)}
+              value={holding.unrealised === null ? "-" : formatSignedCurrency(holding.unrealised)}
               tone={
                 holding.unrealised === null
                   ? undefined
@@ -202,7 +202,7 @@ export function HoldingDetailModal({ holdingId, onClose }: HoldingDetailModalPro
                 {holding.open_lots.map((lot, index) => (
                   <li key={index} className="flex justify-between gap-3">
                     <span className="text-text-muted">
-                      {lot.acquired_on ? formatTransactionDate(lot.acquired_on, true) : "—"}
+                      {lot.acquired_on ? formatTransactionDate(lot.acquired_on, true) : "-"}
                     </span>
                     <span className="tabular-nums">
                       {formatQuantity(lot.quantity)} × {formatCurrency(lot.cost_per_unit, holding.currency)}
@@ -236,7 +236,7 @@ export function HoldingDetailModal({ holdingId, onClose }: HoldingDetailModalPro
                           {t("investments.fromLot", {
                             quantity: formatQuantity(lot.quantity),
                             price: formatCurrency(lot.cost_per_unit, holding.currency),
-                            date: lot.acquired_on ? formatTransactionDate(lot.acquired_on, true) : "—",
+                            date: lot.acquired_on ? formatTransactionDate(lot.acquired_on, true) : "-",
                           })}
                         </li>
                       ))}

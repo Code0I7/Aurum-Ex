@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Banknote, Bitcoin, CreditCard, Landmark, Package, Pencil, PiggyBank, TrendingUp, Trash2, Wallet, type LucideIcon } from "lucide-react";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatTransactionDate } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { AccountKind, AccountWithBalance } from "@/types";
 
@@ -16,6 +16,7 @@ const KIND_ICONS: Record<AccountKind, LucideIcon> = {
   checking: Wallet,
   savings: PiggyBank,
   credit_card: CreditCard,
+  virtual_card: CreditCard,
   cash: Banknote,
   investment: TrendingUp,
   crypto: Bitcoin,
@@ -59,6 +60,9 @@ export function AccountList({ items, onEdit, onToggleArchived, onDelete }: Accou
                     у большинства счетов его нет, и пустая строка растянула бы
                     список без пользы. Баланс при этом не уменьшается — деньги
                     лежат там же, просто часть обещана цели. */}
+                {account.kind === "virtual_card" && account.next_charge_date && (
+                  <span className="block whitespace-normal">{t("account.nextCharge")}: {formatTransactionDate(account.next_charge_date, true)}</span>
+                )}
                 {reserved > 0 && (
                   <>
                     {" · "}
