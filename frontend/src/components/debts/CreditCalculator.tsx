@@ -78,9 +78,9 @@ export function CreditCalculator() {
   }
 
   const result = plan.data;
-
   return (
     <div className="space-y-4">
+
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
@@ -121,13 +121,13 @@ export function CreditCalculator() {
                 >
                   {selected.annual_rate_percent && (
                     <option value={selected.annual_rate_percent}>
-                      {t("credit.mainRate")} — {selected.annual_rate_percent}%
+                      {t("credit.mainRate")} - {selected.annual_rate_percent}%
                     </option>
                   )}
                   {selected.rates.map((item) => (
                     <option key={item.id} value={item.percent}>
                       {item.name}
-                      {item.condition ? ` (${item.condition})` : ""} — {item.percent}%
+                      {item.condition ? ` (${item.condition})` : ""} - {item.percent}%
                     </option>
                   ))}
                 </Select>
@@ -252,7 +252,7 @@ export function CreditCalculator() {
             tone="danger"
           />
           <OutcomeCard
-            title={t("credit.payingRecommended", { months: months || "—" })}
+            title={t("credit.payingRecommended", { months: months || "-" })}
             hint={t("credit.payingRecommendedHint")}
             outcome={result.recommended}
             currency={currency}
@@ -392,5 +392,36 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: "dan
       <dt className="text-text-muted">{label}</dt>
       <dd className={`tabular-nums ${tone === "danger" ? "font-medium text-danger" : ""}`}>{value}</dd>
     </div>
+  );
+}
+
+export function HousingCalculator() {
+  const { t } = useTranslation();
+  const [housingPayment, setHousingPayment] = useState("");
+  const [housingShare, setHousingShare] = useState("");
+  const payment = Number(decimalOrNull(housingPayment));
+  const share = Number(decimalOrNull(housingShare));
+  const housingIncome = payment / (share / 100);
+  const showHousingIncome = payment > 0 && share > 0 && share <= 100 && Number.isFinite(housingIncome);
+
+  return (
+      <Card>
+        <CardHeader><CardTitle>{t("credit.housingTitle")}</CardTitle></CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-2">
+          <div className="min-w-0">
+            <Label htmlFor="housing-payment">{t("credit.housingPayment")}</Label>
+            <Input id="housing-payment" inputMode="decimal" value={housingPayment} onChange={(event) => setHousingPayment(event.target.value)} />
+          </div>
+          <div className="min-w-0">
+            <Label htmlFor="housing-share">{t("credit.housingShare")}</Label>
+            <Input id="housing-share" inputMode="decimal" value={housingShare} onChange={(event) => setHousingShare(event.target.value)} />
+          </div>
+          {showHousingIncome && (
+            <p role="status" className="break-words font-medium sm:col-span-2">
+              {t("credit.housingIncome", { amount: formatCurrency(housingIncome) })}
+            </p>
+          )}
+        </CardContent>
+      </Card>
   );
 }

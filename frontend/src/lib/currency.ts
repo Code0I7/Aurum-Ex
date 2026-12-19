@@ -55,5 +55,5 @@ export const CURRENCIES: CurrencyOption[] = [
 export function getCurrencyLabel(code: string, language: Language): string {
   const currency = CURRENCIES.find((option) => option.code === code);
   const name = currency ? (language === "ru" ? currency.nameRu : currency.nameEn) : null;
-  return name ? `${code} — ${name}` : code;
+  return name ? `${code} - ${name}` : code;
 }

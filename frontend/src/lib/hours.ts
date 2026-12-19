@@ -114,6 +114,16 @@ export function formatWorkCost(
   return `${days < 10 ? decimal(days) : String(Math.round(days))} ${t("hours.days")}`;
 }
 
+/** Для группы нужны суммы всех операций по их историческим курсам. */
+export function workCostAmount(items: readonly { amount_base: string | null }[]): number | null {
+  let total = 0;
+  for (const { amount_base } of items) {
+    if (amount_base === null) return null;
+    total += Number(amount_base);
+  }
+  return total;
+}
+
 /** Та же цена, но часами и всегда — для подсказки под курсором.
  *
  * Дни отвечают на «сколько это в моей работе», часы остаются точным

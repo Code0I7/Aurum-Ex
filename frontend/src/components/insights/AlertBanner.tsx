@@ -9,6 +9,7 @@ const ALERT_MESSAGE_KEYS: Record<string, TranslationKey> = {
   net_worth_decline_streak: "insights.netWorthDecline",
   budget_exceeded: "insights.budgetExceeded",
   risky_allocation_exceeded: "insights.riskyAllocationExceeded",
+  virtual_card_renewal: "account.renewalAlert",
   idle_cash: "insights.idleCash",
   credit_payment_due: "insights.creditPaymentDue",
   goal_without_account: "insights.goalWithoutAccount",

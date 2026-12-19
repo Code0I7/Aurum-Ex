@@ -11,6 +11,7 @@ interface DialogProps extends PropsWithChildren {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
+  headerAction?: ReactNode;
   /** Шире обычного — для форм, где в строке несколько полей. На телефоне
    *  ничего не меняет: там окно и так во всю ширину. */
   wide?: boolean;
@@ -84,7 +85,7 @@ function useDialogPlacement(
   return positionKey ? stored : [transient, setTransient];
 }
 
-export function Dialog({ open, onClose, title, wide, positionKey, children }: DialogProps) {
+export function Dialog({ open, onClose, title, headerAction, wide, positionKey, children }: DialogProps) {
   const { t } = useTranslation();
   const [available, setAvailable] = useState(visibleHeight);
   // Двигать окно есть смысл только там, где вокруг него остаётся место.
@@ -301,6 +302,7 @@ export function Dialog({ open, onClose, title, wide, positionKey, children }: Di
             >
               <Eye size={17} />
             </button>
+            {headerAction}
             {/* Кнопка-гвоздик — от случайного сдвига: шапку задевают мышью,
                 когда тянутся к крестику. Приколотое окно остаётся на своём
                 месте, в том числе на следующем открытии.

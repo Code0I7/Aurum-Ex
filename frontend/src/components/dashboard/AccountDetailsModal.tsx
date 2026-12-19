@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Target } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { formatCurrency } from "@/lib/format";
+import { formatGoalShortfall } from "@/lib/goalShortfall";
 import { useTranslation } from "@/lib/i18n";
 import type { AccountReservation, DashboardAccountBalance } from "@/types";
 
@@ -31,6 +32,7 @@ export function AccountDetailsModal({
   const { t, currency: base } = useTranslation();
   const balance = Number(account?.balance ?? 0);
   const reserved = Number(account?.reserved ?? 0);
+  const shortfall = account && formatGoalShortfall(account);
 
   return (
     <Dialog open={account !== null} onClose={onClose} title={account?.name ?? ""}>
@@ -62,6 +64,13 @@ export function AccountDetailsModal({
                   label={t("dashboard.accountAvailable")}
                   value={formatCurrency(account.available, account.currency)}
                 />
+                {shortfall && (
+                  <Figure
+                    label={t("dashboard.goalShortfall")}
+                    value={shortfall}
+                    color="var(--danger)"
+                  />
+                )}
               </>
             )}
           </div>

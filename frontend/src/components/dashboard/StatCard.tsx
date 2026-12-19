@@ -18,6 +18,7 @@ interface StatCardProps {
   hintKey?: TranslationKey;
   /** Короткая подпись под числом: то, что меняется вместе с ним и потому
    *  не годится в подсказку — «за 164 ч работы». */
+  children?: React.ReactNode;
   caption?: string;
   tone?: "default" | "success" | "danger";
 }
@@ -28,9 +29,9 @@ const TONE_CLASSES: Record<NonNullable<StatCardProps["tone"]>, string> = {
   danger: "text-danger",
 };
 
-export function StatCard({ label, value, hintKey, caption, tone = "default" }: StatCardProps) {
+export function StatCard({ label, value, hintKey, caption, children, tone = "default" }: StatCardProps) {
   return (
-    <Card className="p-4 sm:p-5">
+    <Card className="break-words p-4 sm:p-5 [overflow-wrap:anywhere]">
       <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
         {label}
         {hintKey && <HelpBadge hintKey={hintKey} />}
@@ -39,6 +40,7 @@ export function StatCard({ label, value, hintKey, caption, tone = "default" }: S
         {value}
       </p>
       {caption && <p className="mt-1 text-xs text-text-muted">{caption}</p>}
+      {children}
     </Card>
   );
 }

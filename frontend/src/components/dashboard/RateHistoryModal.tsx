@@ -209,7 +209,7 @@ export function RateHistoryModal({ code, onClose }: { code: string | null; onClo
                 label={t("rates.periodChange")}
                 value={
                   change === null
-                    ? "—"
+                    ? "-"
                     : `${change > 0 ? "+" : change < 0 ? "−" : ""}${formatRate(Math.abs(change))}`
                 }
                 // Вверх зелёное, вниз красное — как и в самой карточке курсов.

@@ -104,7 +104,7 @@ export function CreditList({ items, onEdit }: CreditListProps) {
                       percent: Number(item.minimum_payment_percent),
                       floor: item.minimum_payment
                         ? formatCurrency(item.minimum_payment, item.account_currency)
-                        : "—",
+                        : "-",
                     })
                   : null
               }

@@ -31,11 +31,9 @@ export function GoalContributionModal({ open, onClose, goal }: GoalContributionM
     if (!open) return;
     setAmount("");
     setDate(todayIso());
-    // Счёт цели — разумное начальное значение: чаще всего копят с той же
-    // карты, что и в прошлый раз.
-    setAccountId(goal?.account_id ? String(goal.account_id) : "");
+    setAccountId("");
     setError(null);
-  }, [open, goal]);
+  }, [open, goal?.id]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();

@@ -109,7 +109,7 @@ function WatchTableRow({ row }: { row: WatchRow }) {
       {row.months.map((amount, index) => (
         <td key={index} className="px-2 py-2 text-right tabular-nums text-text-secondary">
           {Number(amount) === 0 ? (
-            <span className="text-text-muted">—</span>
+            <span className="text-text-muted">-</span>
           ) : (
             formatCurrency(amount)
           )}
@@ -117,14 +117,14 @@ function WatchTableRow({ row }: { row: WatchRow }) {
       ))}
       <td className="py-2 pl-3 text-right font-semibold tabular-nums">{formatCurrency(total)}</td>
       <td className="py-2 pl-3 text-right tabular-nums text-text-muted">
-        {previous === 0 ? "—" : formatCurrency(previous)}
+        {previous === 0 ? "-" : formatCurrency(previous)}
       </td>
       <td
         className={`py-2 pl-3 text-right tabular-nums ${
           change === null ? "text-text-muted" : good ? "text-success" : "text-danger"
         }`}
       >
-        {change === null ? "—" : `${change > 0 ? "+" : ""}${change.toFixed(0)}%`}
+        {change === null ? "-" : `${change > 0 ? "+" : ""}${change.toFixed(0)}%`}
       </td>
     </tr>
   );

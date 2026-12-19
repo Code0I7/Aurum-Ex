@@ -3,6 +3,7 @@ import {
   dayHoursForDate,
   formatWorkCost,
   formatWorkHours,
+  workCostAmount,
   rateForDate,
   type HourlyRates,
 } from "@/lib/hours";
@@ -159,6 +160,22 @@ describe("dayHoursForDate", () => {
         "2026-01-15"
       )
     ).toBe(8);
+  });
+});
+
+describe("workCostAmount", () => {
+  it("считает часы покупки за 20 долларов по её сумме в базовой валюте", () => {
+    setLanguage("ru");
+    const purchase = { amount: "20", amount_base: "1800" };
+    const amount = workCostAmount([purchase]);
+    expect(amount).toBe(1800);
+    expect(formatWorkHours(amount ?? 0, 600)).toBe("3,0 ч");
+  });
+
+  it("складывает пересчитанные суммы в группе и учитывает отсутствие курса", () => {
+    const first = { amount_base: "1800" };
+    expect(workCostAmount([first, { amount_base: "600" }])).toBe(2400);
+    expect(workCostAmount([first, { amount_base: null }])).toBeNull();
   });
 });
 

@@ -15,6 +15,7 @@ import { formatCurrency, formatSignedCurrency, getIntlLocale, getMonthLabels } f
 import type { DashboardDayPoint, DashboardMonthPoint } from "@/types";
 import { ChartTooltipBox } from "@/components/charts/ChartTooltipBox";
 import { BAR_CURSOR } from "@/components/charts/cursors";
+import { flowBars } from "@/lib/flowBars";
 
 /** Чем нарезан график: месяцами периода или днями выбранного месяца. */
 type FlowStep = "months" | "days";
@@ -74,26 +75,33 @@ export function MonthlyFlowCard({
   // по дням» при выбранном годе вела бы на триста шестьдесят пять столбцов
   // шириной в полпикселя, и это не вид, а отказ отвечать.
   const shown: FlowStep = hasDays ? "days" : "months";
+  const hasSettlements = (hasDays ? daily : points).some((point) => Number(point.settlement_inflow) > 0);
 
-  const monthData = points.map((point) => ({
-    label: `${months[point.month - 1].slice(0, 3)} ${String(point.year).slice(2)}`,
-    income: Number(point.income),
-    // Расход рисуется вниз: столбцы навстречу друг другу читаются как
-    // «пришло / ушло» без легенды.
-    expense: -Number(point.expense),
-    net: Number(point.net),
-  }));
+  const monthData = points.map((point) => {
+    const { expense, settlementInflow } = flowBars(point);
+    return {
+      label: `${months[point.month - 1].slice(0, 3)} ${String(point.year).slice(2)}`,
+      income: Number(point.income),
+      // Расход рисуется вниз: столбцы навстречу друг другу читаются как
+      // «пришло / ушло» без легенды.
+      expense: -expense,
+      settlementInflow,
+      net: Number(point.net),
+    };
+  });
 
   // Накопительный итог считается здесь, а не на сервере: это та же сумма
   // net по уже показанным дням, и считать её дважды незачем.
   let running = 0;
   const dayData = daily.map((point) => {
     running += Number(point.net);
+    const { expense, settlementInflow } = flowBars(point);
     return {
       date: point.date,
       label: String(Number(point.date.slice(8, 10))),
       income: Number(point.income),
-      expense: -Number(point.expense),
+      expense: -expense,
+      settlementInflow,
       net: Number(point.net),
       running,
     };
@@ -131,6 +139,8 @@ export function MonthlyFlowCard({
                   />
                   <Tooltip
                     isAnimationActive={false}
+                    // При zoom позиция от курсора может вынести подсказку за край.
+                    position={{ x: 0 }}
                     cursor={BAR_CURSOR}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
@@ -141,6 +151,11 @@ export function MonthlyFlowCard({
                           <p className="text-success">
                             {t("cashFlow.income")}: {formatCurrency(point.income)}
                           </p>
+                          {point.settlementInflow > 0 && (
+                            <p className="text-series-1">
+                              {t("cashFlow.settlementInflow")}: {formatCurrency(point.settlementInflow)}
+                            </p>
+                          )}
                           <p className="text-danger">
                             {t("cashFlow.expense")}: {formatCurrency(Math.abs(point.expense))}
                           </p>
@@ -152,6 +167,7 @@ export function MonthlyFlowCard({
                     }}
                   />
                   <Bar dataKey="income" fill="var(--success)" radius={[2, 2, 0, 0]} />
+                  {hasSettlements && <Bar dataKey="settlementInflow" fill="var(--series-1)" radius={[2, 2, 0, 0]} />}
                   {/* Тот же радиус, что у дохода, и это не опечатка. Скругляться
                       должен свободный конец столбца: у дохода верхний, у расхода
                       нижний. Но recharts задаёт радиус так, будто столбец растёт
@@ -187,6 +203,7 @@ export function MonthlyFlowCard({
                   />
                   <Tooltip
                     isAnimationActive={false}
+                    position={{ x: 0 }}
                     cursor={BAR_CURSOR}
                     content={({ active, payload }) => {
                       if (!active || !payload?.length) return null;
@@ -207,6 +224,11 @@ export function MonthlyFlowCard({
                               {t("cashFlow.expense")}: {formatCurrency(Math.abs(point.expense))}
                             </p>
                           )}
+                          {point.settlementInflow > 0 && (
+                            <p className="text-series-1">
+                              {t("cashFlow.settlementInflow")}: {formatCurrency(point.settlementInflow)}
+                            </p>
+                          )}
                           <p className="font-medium text-text-primary">
                             {t("dashboard.runningTotal")}: {formatSignedCurrency(point.running)}
                           </p>
@@ -215,6 +237,7 @@ export function MonthlyFlowCard({
                     }}
                   />
                   <Bar dataKey="income" fill="var(--success)" radius={[2, 2, 0, 0]} />
+                  {hasSettlements && <Bar dataKey="settlementInflow" fill="var(--series-1)" radius={[2, 2, 0, 0]} />}
                   {/* Про радиус см. выше: столбец, растущий вниз, отражается
                       вместе со своими углами. */}
                   <Bar dataKey="expense" fill="var(--danger)" radius={[2, 2, 0, 0]} />

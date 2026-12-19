@@ -1,4 +1,5 @@
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { flowBars } from "@/lib/flowBars";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatCurrency, formatSignedCurrency, getIntlLocale } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
@@ -40,6 +41,7 @@ interface ChartPoint {
   key: string;
   income: number;
   expense: number;
+  settlementInflow: number;
   net: number;
   // Начальный остаток счетов, открытых в этом месяце. Уже входит в income.
   opening: number;
@@ -50,6 +52,7 @@ function ChartTooltip({
   payload,
   incomeLabel,
   expenseLabel,
+  settlementLabel,
   netLabel,
   openingLabel,
 }: {
@@ -57,6 +60,7 @@ function ChartTooltip({
   payload?: Array<{ payload: ChartPoint }>;
   incomeLabel: string;
   expenseLabel: string;
+  settlementLabel: string;
   netLabel: string;
   openingLabel: string;
 }) {
@@ -71,6 +75,9 @@ function ChartTooltip({
       <p className="text-danger">
         {expenseLabel}: {formatCurrency(point.expense)}
       </p>
+      {point.settlementInflow > 0 && (
+        <p className="text-series-1">{settlementLabel}: {formatCurrency(point.settlementInflow)}</p>
+      )}
       <p className="font-medium text-text-primary">
         {netLabel}: {formatSignedCurrency(point.net)}
       </p>
@@ -89,6 +96,7 @@ export function CashFlowChart({ cashFlow, isLoading }: CashFlowChartProps) {
   const { t } = useTranslation();
   const incomeLabel = t("cashFlow.income");
   const expenseLabel = t("cashFlow.expense");
+  const settlementLabel = t("cashFlow.settlementInflow");
   const netLabel = t("cashFlow.net");
   const openingLabel = t("cashFlow.opening");
 
@@ -96,11 +104,12 @@ export function CashFlowChart({ cashFlow, isLoading }: CashFlowChartProps) {
     cashFlow?.points.map((point) => ({
       key: monthKey(point.year, point.month),
       income: Number(point.income),
-      expense: Number(point.expense),
+      ...flowBars(point),
       net: Number(point.net),
       opening: Number(point.opening),
     })) ?? [];
   const yearTicks = computeYearTicks(chartData.map((point) => point.key));
+  const hasSettlements = chartData.some((point) => point.settlementInflow > 0);
 
   return (
     <Card>
@@ -157,10 +166,12 @@ export function CashFlowChart({ cashFlow, isLoading }: CashFlowChartProps) {
                 )}
                 <Tooltip
                   isAnimationActive={false}
+                  position={{ x: 0 }}
                   content={
                     <ChartTooltip
                       incomeLabel={incomeLabel}
                       expenseLabel={expenseLabel}
+                      settlementLabel={settlementLabel}
                       netLabel={netLabel}
                       openingLabel={openingLabel}
                     />
@@ -169,11 +180,13 @@ export function CashFlowChart({ cashFlow, isLoading }: CashFlowChartProps) {
                 />
                 <Legend
                   verticalAlign="top"
-                  height={24}
-                  formatter={(value) => (value === "income" ? incomeLabel : expenseLabel)}
+                  formatter={(value) => ({ income: incomeLabel, expense: expenseLabel, settlementInflow: settlementLabel })[String(value)] ?? value}
                   wrapperStyle={{ fontSize: 12, color: "var(--text-muted)" }}
                 />
                 <Bar dataKey="income" fill="var(--success)" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                {hasSettlements && (
+                  <Bar dataKey="settlementInflow" fill="var(--series-1)" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                )}
                 <Bar dataKey="expense" fill="var(--danger)" radius={[2, 2, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>

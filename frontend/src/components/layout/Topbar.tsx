@@ -1,5 +1,5 @@
 import { useLocation } from "react-router-dom";
-import { Menu } from "lucide-react";
+import { Logo } from "@/components/layout/Logo";
 import { NAV_ITEMS } from "@/lib/navigation";
 import { PageActionsOutlet } from "@/components/layout/PageActions";
 import { HelpBadge } from "@/components/ui/HelpBadge";
@@ -22,7 +22,7 @@ export function Topbar({ onOpenMobileNav }: TopbarProps) {
         aria-label={t("topbar.openMenu")}
         className="rounded-md p-1.5 text-text-secondary hover:bg-surface-2 lg:hidden"
       >
-        <Menu size={20} />
+        <Logo variant="icon" size={26} />
       </button>
       {/* Обрезается только название, а не весь заголовок. Обрезка — это
           overflow: hidden, и стояла она на h1 вместе с кружком «!»: кружок

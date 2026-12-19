@@ -223,7 +223,7 @@ function Stat({ label, value, unit }: { label: string; value: string | null; uni
   return (
     <div className="rounded-lg border border-border p-2.5">
       <p className="text-xs text-text-muted">{label}</p>
-      <p className="mt-0.5 tabular-nums">{value === null ? "—" : formatCurrency(value)}</p>
+      <p className="mt-0.5 tabular-nums">{value === null ? "-" : formatCurrency(value)}</p>
       <p className="text-[11px] text-text-muted">{unit}</p>
     </div>
   );

@@ -188,7 +188,7 @@ export function GoalList({
             >
               {isClosed
                 ? t(goal.status === "achieved" ? "goal.closedAchieved" : "goal.closedCancelled", {
-                    date: goal.closed_at ? formatTargetDate(goal.closed_at) : "—",
+                    date: goal.closed_at ? formatTargetDate(goal.closed_at) : "-",
                     // У завершённой цели показывается внесённое, а не
                     // остаток: остаток там ноль, потому что накопленное
                     // потрачено, и «накоплено 0 ₽» — не ответ.
