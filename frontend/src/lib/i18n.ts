@@ -1135,6 +1135,8 @@ const ru = {
   "goal.history.ahead": "с опережением на {{amount}}",
   "goal.history.total": "итого {{amount}}",
   "goal.history.noNote": "без заметки",
+  "goal.history.note": "Заметка",
+  "goal.history.insufficientReserve": "После смены счёта резерв по цели станет отрицательным. Проверьте взносы и снятия по обоим счетам.",
   "goal.history.tiedToPurchase":
     "Этот взнос привязан к трате, которой цель реализована: он объясняет, куда делись отложенные деньги. Сумму и дату поправить можно, удалить - нет.",
   "goal.history.confirmDelete": "Убрать взнос на {{amount}} из истории?",
@@ -2409,6 +2411,8 @@ const en: Record<keyof typeof ru, string> = {
   "goal.history.ahead": "{{amount}} ahead",
   "goal.history.total": "{{amount}} in total",
   "goal.history.noNote": "no note",
+  "goal.history.note": "Note",
+  "goal.history.insufficientReserve": "Changing accounts would leave a negative goal reserve. Check deposits and withdrawals on both accounts.",
   "goal.history.tiedToPurchase":
     "This contribution is tied to the purchase that spent the goal: it explains where the money went. The amount and date can be corrected, but it cannot be removed.",
   "goal.history.confirmDelete": "Remove the {{amount}} contribution from the history?",

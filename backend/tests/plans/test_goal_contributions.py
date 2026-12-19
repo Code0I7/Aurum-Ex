@@ -121,3 +121,21 @@ async def test_a_contribution_of_another_goal_is_not_reachable(client: AsyncClie
 async def test_the_history_of_a_missing_goal_is_not_an_empty_list(client: AsyncClient):
     """Пустой список означал бы «цель есть, взносов нет» — а цели нет."""
     assert (await client.get("/goals/9999/contributions")).status_code == 404
+
+
+async def test_move_contribution_between_accounts(client: AsyncClient, account_id):
+    goal_id = (await _goal(client))["id"]
+    other = (await client.post("/accounts", json={"name": "Sample card"})).json()["id"]
+    path = f"/goals/{goal_id}/contributions"
+    await client.post(path, json={"amount": "80", "date": "2026-03-01", "account_id": account_id})
+    row = (await _history(client, goal_id))[0]
+    edit = f"{path}/{row['id']}"
+    updated = (await client.patch(edit, json={"account_id": other})).json()
+    assert Decimal(updated["current_amount"]) == 80
+    assert [entry["account_id"] for entry in updated["by_account"]] == [other]
+    assert (await _history(client, goal_id))[0]["account_name"] == "Sample card"
+    assert (await client.patch(edit, json={"account_id": None})).json()["by_account"] == []
+    assert (await client.patch(edit, json={"account_id": account_id})).status_code == 200
+    await client.post(path, json={"amount": "-20", "date": "2026-03-02", "account_id": account_id})
+    assert (await client.patch(edit, json={"account_id": other})).status_code == 400
+    assert (await _history(client, goal_id))[0]["account_id"] == account_id
