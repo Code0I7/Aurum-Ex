@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -159,12 +160,11 @@ export function RecurringFormModal({ open, onClose, recurring }: RecurringFormMo
           </div>
           <div>
             <Label htmlFor="recurring-anchor-date">{t("recurring.form.anchorDateLabel")}</Label>
-            <Input
+            <DateField
               id="recurring-anchor-date"
-              type="date"
               required
               value={form.anchor_date}
-              onChange={(event) => setForm((prev) => ({ ...prev, anchor_date: event.target.value }))}
+              onValueChange={(iso) => setForm((prev) => ({ ...prev, anchor_date: iso }))}
             />
           </div>
         </div>

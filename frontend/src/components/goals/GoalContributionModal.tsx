@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -80,12 +81,11 @@ export function GoalContributionModal({ open, onClose, goal }: GoalContributionM
           </div>
           <div>
             <Label htmlFor="contribution-date">{t("goal.contribution.dateLabel")}</Label>
-            <Input
+            <DateField
               id="contribution-date"
-              type="date"
               required
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onValueChange={(iso) => setDate(iso)}
             />
           </div>
         </div>

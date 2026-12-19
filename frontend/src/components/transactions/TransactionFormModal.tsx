@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Bookmark, Trash2, Plus, X } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -720,12 +721,11 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
       <form onSubmit={handleSubmit} className="space-y-3 [&_label:not(:has(>input))]:pl-3">
         <div>
           <Label htmlFor="date">{t("transactions.form.dateLabel")}</Label>
-          <Input
+          <DateField
             id="date"
-            type="date"
             required
             value={form.date}
-            onChange={(event) => setForm((prev) => ({ ...prev, date: event.target.value }))}
+            onValueChange={(iso) => setForm((prev) => ({ ...prev, date: iso }))}
           />
           {beforeOpening && (
             <p className="mt-1 text-xs text-danger">

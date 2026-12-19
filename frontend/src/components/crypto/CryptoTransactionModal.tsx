@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { type FormEvent, useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/ui/Button";
@@ -140,7 +141,7 @@ export function CryptoTransactionModal({ open, onClose, holding, transaction = n
 
         <div>
           <Label htmlFor="tx-date">{t("crypto.form.dateLabel")}</Label>
-          <Input id="tx-date" type="date" required value={date} onChange={(event) => setDate(event.target.value)} />
+          <DateField id="tx-date" required value={date} onValueChange={(iso) => setDate(iso)} />
         </div>
 
         <div>

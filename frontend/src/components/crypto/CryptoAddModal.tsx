@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { type FormEvent, useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { searchCryptoCoins } from "@/api/crypto";
@@ -211,12 +212,11 @@ export function CryptoAddModal({ open, onClose, defaultPortfolioId }: CryptoAddM
 
           <div>
             <Label htmlFor="crypto-date">{t("crypto.form.dateLabel")}</Label>
-            <Input
+            <DateField
               id="crypto-date"
-              type="date"
               required
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onValueChange={(iso) => setDate(iso)}
             />
           </div>
 

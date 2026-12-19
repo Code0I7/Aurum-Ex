@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -186,12 +187,11 @@ export function AssetFormModal({ open, onClose, asset }: AssetFormModalProps) {
           </div>
           <div>
             <Label htmlFor="asset-date">{t("netWorth.form.dateLabel")}</Label>
-            <Input
+            <DateField
               id="asset-date"
-              type="date"
               required
               value={form.as_of_date}
-              onChange={(event) => setForm((prev) => ({ ...prev, as_of_date: event.target.value }))}
+              onValueChange={(iso) => setForm((prev) => ({ ...prev, as_of_date: iso }))}
             />
           </div>
         </div>

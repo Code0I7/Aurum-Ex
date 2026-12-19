@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
 import { CategoryPicker } from "@/components/categories/CategoryPicker";
@@ -277,12 +278,11 @@ export function PlanFormModal({ open, onClose, plan }: PlanFormModalProps) {
                   </div>
                   <div>
                     <Label htmlFor={`plan-from-${row.key}`}>{t("planning.validFrom")}</Label>
-                    <Input
+                    <DateField
                       id={`plan-from-${row.key}`}
-                      type="date"
                       required
                       value={row.valid_from}
-                      onChange={(event) => updatePeriod(row.key, { valid_from: event.target.value })}
+                      onValueChange={(iso) => updatePeriod(row.key, { valid_from: iso })}
                     />
                   </div>
                 </div>
@@ -293,11 +293,10 @@ export function PlanFormModal({ open, onClose, plan }: PlanFormModalProps) {
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <div>
                       <Label htmlFor={`plan-to-${row.key}`}>{t("planning.validTo")}</Label>
-                      <Input
+                      <DateField
                         id={`plan-to-${row.key}`}
-                        type="date"
                         value={row.valid_to}
-                        onChange={(event) => updatePeriod(row.key, { valid_to: event.target.value })}
+                        onValueChange={(iso) => updatePeriod(row.key, { valid_to: iso })}
                       />
                     </div>
                     <div>

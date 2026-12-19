@@ -1,3 +1,4 @@
+import { DateField } from "@/components/ui/DateField";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { CustomDateRange } from "@/lib/dateRange";
@@ -113,31 +114,28 @@ export function DateRangeSelector({ years, value, onChange }: DateRangeSelectorP
   const min = `${Math.min(...known)}-01-01`;
   const max = `${Math.max(...known, new Date().getFullYear())}-12-31`;
 
-  const field =
-    "h-9 shrink-0 rounded-lg border border-border bg-surface-1 px-2 text-sm text-text-primary transition-colors hover:bg-surface-2";
+  const field = "w-40 max-w-full";
 
   return (
-    <div className="flex shrink-0 items-center gap-1.5">
-      <input
-        type="date"
+    <div className="flex flex-wrap items-center gap-1.5">
+      <DateField
         value={value.from}
         min={min}
         max={max}
         aria-label={t("reports.rangeFrom")}
-        onChange={(event) =>
-          onChange({ from: event.target.value, to: laterOf(value.to, event.target.value) })
+        onValueChange={(iso) =>
+          onChange({ from: iso, to: laterOf(value.to, iso) })
         }
         className={field}
       />
       <span className="text-sm text-text-muted">-</span>
-      <input
-        type="date"
+      <DateField
         value={value.to}
         min={min}
         max={max}
         aria-label={t("reports.rangeTo")}
-        onChange={(event) =>
-          onChange({ from: earlierOf(value.from, event.target.value), to: event.target.value })
+        onValueChange={(iso) =>
+          onChange({ from: earlierOf(value.from, iso), to: iso })
         }
         className={field}
       />
