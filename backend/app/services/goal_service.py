@@ -331,7 +331,28 @@ async def update_contribution(
     session: AsyncSession, goal_id: int, contribution_id: int, payload: GoalContributionUpdate
 ) -> GoalRead:
     contribution = await _contribution_of_goal(session, goal_id, contribution_id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    old_account = contribution.account_id
+    new_account = changes.get("account_id", old_account)
+    if new_account != old_account:
+        if new_account is not None and await session.get(Account, new_account) is None:
+            raise HTTPException(status_code=404, detail="Account not found")
+        # Перенос взноса может оставить уже проведённое снятие без резерва.
+        for account_id, delta in (
+            (old_account, -contribution.amount),
+            (new_account, payload.amount if payload.amount is not None else contribution.amount),
+        ):
+            if account_id is None or delta >= 0:
+                continue
+            reserved = await session.scalar(
+                select(func.coalesce(func.sum(GoalContribution.amount), 0)).where(
+                    GoalContribution.goal_id == goal_id,
+                    GoalContribution.account_id == account_id,
+                )
+            )
+            if reserved + delta < 0:
+                raise HTTPException(status_code=400, detail="Insufficient goal reserve")
+    for field, value in changes.items():
         setattr(contribution, field, value)
     await session.commit()
     return await _read_one(session, goal_id)

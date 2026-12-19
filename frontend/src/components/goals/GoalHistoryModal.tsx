@@ -1,6 +1,6 @@
 import { DateField } from "@/components/ui/DateField";
 import { useState } from "react";
-import { Check, Pencil, Trash2, X } from "lucide-react";
+import { Check, CreditCard, Pencil, Trash2, X } from "lucide-react";
 import {
   Area,
   ComposedChart,
@@ -13,7 +13,8 @@ import {
 } from "recharts";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Input, Select } from "@/components/ui/Input";
+import { useAccounts } from "@/hooks/useAccounts";
 import { ChartTooltipBox } from "@/components/charts/ChartTooltipBox";
 import { LINE_CURSOR } from "@/components/charts/cursors";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
@@ -354,8 +355,8 @@ function ViewRow({
   }
 
   return (
-    <li className="flex items-center gap-3 py-2">
-      <span className="min-w-0 flex-1">
+    <li className="flex flex-wrap items-center gap-3 py-2">
+      <span className="min-w-0 flex-[1_1_7rem]">
         <span className="block text-sm">{formatTransactionDate(row.date, true)}</span>
         <span className="block truncate text-xs text-text-muted">
           {[row.note, row.account_name].filter(Boolean).join(" · ") || t("goal.history.noNote")}
@@ -411,6 +412,8 @@ function EditRow({
   const saveContribution = useUpdateGoalContribution();
   const [amount, setAmount] = useState(row.amount);
   const [date, setDate] = useState(row.date);
+  const { data: accounts = [] } = useAccounts();
+  const [accountId, setAccountId] = useState(row.account_id?.toString() ?? "");
   const [note, setNote] = useState(row.note ?? "");
 
   function handleSave() {
@@ -418,47 +421,79 @@ function EditRow({
       {
         goalId: goal.id,
         contributionId: row.id,
-        input: { amount, date, note: note.trim() || null },
+        input: { amount, date, note: note.trim() || null, account_id: accountId ? Number(accountId) : null },
       },
       { onSuccess: onDone }
     );
   }
 
   return (
-    // Сетка, а не строка с переносом. В строке поля шли подряд с жёсткой
-    // шириной — дата 160 точек, сумма 130, — и на телефоне заметке между
-    // ними оставалось ноль: поле схлопывалось, а кнопки выталкивались за
-    // край окна. На узком экране дата с суммой делят первую строку, заметка
-    // занимает вторую целиком, кнопки — третью. На широком всё в одну.
-    <li className="grid grid-cols-2 items-center gap-2 py-2 sm:grid-cols-[10rem_8rem_minmax(0,1fr)_auto]">
-      <DateField
-        value={date}
-        onValueChange={(iso) => setDate(iso)}
-        className="w-full min-w-0"
-      />
-      {/* Знак минуса вводится руками, как и при создании: вынос — это тот
-          же взнос в другую сторону, а не отдельная кнопка. */}
-      <Input
-        type="number"
-        step="0.01"
-        value={amount}
-        onChange={(event) => setAmount(event.target.value)}
-        className="w-full min-w-0"
-      />
-      <Input
-        value={note}
-        placeholder={t("goal.history.noNote")}
-        onChange={(event) => setNote(event.target.value)}
-        className="col-span-2 w-full min-w-0 sm:col-span-1"
-      />
-      <span className="col-span-2 flex justify-end gap-2 sm:col-span-1">
-        <Button type="button" onClick={handleSave} disabled={saveContribution.isPending}>
-          <Check size={15} />
-        </Button>
-        <Button type="button" variant="ghost" onClick={onDone}>
-          <X size={15} />
-        </Button>
-      </span>
+    <li className="@container py-3">
+      {/* На узком экране поля занимают отдельные строки, чтобы дата и счёт не обрезались. */}
+      <form
+        className="grid grid-cols-1 items-center gap-2 @min-[20rem]:grid-cols-[10rem_minmax(0,1fr)_auto]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!saveContribution.isPending) handleSave();
+        }}
+      >
+        <DateField
+          required
+          aria-label={t("goal.contribution.dateLabel")}
+          value={date}
+          onValueChange={setDate}
+        />
+        {/* Знак минуса вводится руками, как и при создании: вынос — это тот
+            же взнос в другую сторону, а не отдельная кнопка. */}
+        <Input
+          required
+          aria-label={t("goal.contribution.amountLabel")}
+          type="number"
+          step="0.01"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          className="@min-[20rem]:col-span-2"
+        />
+        <label className="flex min-w-0 items-center gap-2 @min-[20rem]:col-span-3">
+          <CreditCard size={17} className="shrink-0 text-text-muted" aria-hidden="true" />
+          <Select
+            aria-label={t("goal.contribution.accountLabel")}
+            value={accountId}
+            onChange={(event) => setAccountId(event.target.value)}
+          >
+            <option value="">{t("goal.contribution.noAccount")}</option>
+            {/* Архивный счёт остаётся видимым при правке старого взноса. */}
+            {row.account_id !== null && !accounts.some((a) => a.id === row.account_id) && (
+              <option value={row.account_id}>{row.account_name}</option>
+            )}
+            {accounts.map((account) => (
+              <option key={account.id} value={account.id}>{account.name}</option>
+            ))}
+          </Select>
+        </label>
+        <Input
+          value={note}
+          aria-label={t("goal.history.note")}
+          placeholder={t("goal.history.noNote")}
+          onChange={(event) => setNote(event.target.value)}
+          className="@min-[20rem]:col-span-2"
+        />
+        <span className="flex justify-end gap-2">
+          <Button type="submit" aria-label={t("common.save")} disabled={saveContribution.isPending || !Number(amount)}>
+            <Check size={16} />
+          </Button>
+          <Button type="button" variant="ghost" aria-label={t("common.cancel")} onClick={onDone}>
+            <X size={16} />
+          </Button>
+        </span>
+        {saveContribution.isError && (
+          <p role="alert" className="col-span-full text-xs text-danger">
+            {t(saveContribution.error.message === "Insufficient goal reserve"
+              ? "goal.history.insufficientReserve"
+              : "goal.contribution.saveError")}
+          </p>
+        )}
+      </form>
     </li>
   );
 }
