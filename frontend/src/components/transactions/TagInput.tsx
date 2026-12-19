@@ -66,7 +66,7 @@ export function TagInput({ value, onChange }: TagInputProps) {
 
   return (
     <div className="relative">
-      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-1 px-2 py-1.5 focus-within:border-series-1">
+      <div className="flex min-h-9 flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-1 px-3 py-1 focus-within:border-series-1">
         {value.map((tag) => (
           <span
             key={tag.id}
@@ -84,8 +84,9 @@ export function TagInput({ value, onChange }: TagInputProps) {
           </span>
         ))}
         <input
+          id="transaction-tags"
           ref={inputRef}
-          className="h-6 min-w-[8ch] flex-1 border-none bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
+          className="h-6 min-w-0 flex-[1_1_8ch] border-none bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
           value={query}
           placeholder={value.length === 0 ? t("transactions.form.tagsPlaceholder") : ""}
           onChange={(event) => {

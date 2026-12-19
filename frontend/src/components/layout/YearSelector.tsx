@@ -42,10 +42,10 @@ function YearDropdown({ years, year, onChange }: YearDropdownProps) {
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-1 px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-2"
+        className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-1 pl-3 pr-[var(--field-icon-inset)] text-sm font-medium text-text-primary transition-colors hover:bg-surface-2"
       >
         {year}
-        <ChevronDown size={14} className={cn("text-text-muted transition-transform", open && "rotate-180")} />
+        <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-text-muted transition-transform", open && "rotate-180")} />
       </button>
 
       {open && (

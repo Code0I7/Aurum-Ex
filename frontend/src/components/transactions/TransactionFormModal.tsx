@@ -662,7 +662,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
       title={transaction ? t("transactions.form.editTitle") : t("transactions.form.newTitle")}
       // Место окна помнится до конца сеанса: операции правят одну за другой,
       // и отодвигать окно от списка на каждую — работа вместо работы.
-      headerAction={<button type="button" className="rounded p-1.5 text-text-muted hover:text-text-primary"
+      headerAction={<button type="button" className="rounded-md p-1 text-text-muted hover:bg-surface-2 hover:text-text-primary"
         aria-label={t("templates.title")} title={t("templates.title")} aria-expanded={templatesOpen}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={() => { setTemplateName(form.description.slice(0, 100)); setTemplatesOpen(!templatesOpen); }}>
@@ -786,7 +786,6 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
             <Label htmlFor="amount">{t("transactions.form.amountLabel")}</Label>
             <Input
               id="amount"
-              className="text-center"
               type="number"
               step="0.01"
               min="0.01"
@@ -855,11 +854,11 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
               <div className="space-y-1.5">
                 <Label>{t("transactions.form.peopleLabel")}</Label>
                 {peopleRows.map((row, index) => (
-                  <div key={row.key} className="flex items-center gap-1.5">
+                  <div key={row.key} className="flex flex-wrap items-center gap-2">
                     {/* Обёрткой, а не классом: у DirectoryPicker своего
                         className нет, и ширину задаёт то, во что он
                         положен. */}
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-[1_1_min(100%,10rem)]">
                     <DirectoryPicker
                       id={index === 0 ? "counterparty" : `counterparty-${row.key}`}
                       options={counterparties ?? []}
@@ -879,7 +878,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                       type="number"
                       step="0.01"
                       min="0.01"
-                      className="w-28 shrink-0"
+                      className="w-28 min-w-0 max-w-[calc(100%-2.25rem)] shrink"
                       value={row.amount}
                       onChange={(event) =>
                         setPeopleRows((prev) =>
@@ -901,7 +900,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                     </button>
                   </div>
                 ))}
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setPeopleRows((prev) => [...prev, emptyPersonRow()])}
@@ -1078,11 +1077,11 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                 обычная покупка, а не исключение. */}
             <div className="space-y-2">
               {categoryRows.map((row, index) => (
-                <div key={row.key} className={isSplit ? "space-y-1.5 rounded-lg border border-border bg-surface-1 p-2" : undefined}>
-                  <div className="flex items-center gap-1.5">
+                <div key={row.key} className={isSplit ? "space-y-2 border-b border-border pb-2" : undefined}>
+                  <div className="flex flex-wrap items-center gap-2">
                     <CategoryPicker
                       id={index === 0 ? "category" : undefined}
-                      className="min-w-0 flex-1"
+                      className="min-w-0 flex-[1_1_min(100%,10rem)]"
                       categories={relevantCategories}
                       value={row.category_id}
                       onChange={(value) => updateCategoryRow(row.key, { category_id: value })}
@@ -1098,7 +1097,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                           type="number"
                           step="0.01"
                           min="0.01"
-                          className="w-24 shrink-0"
+                          className="w-28 min-w-0 max-w-[calc(100%-2.25rem)] shrink"
                           placeholder={t("transactions.form.amountLabel")}
                           value={row.amount}
                           onChange={(event) => updateCategoryRow(row.key, { amount: event.target.value })}
@@ -1116,7 +1115,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                   </div>
                   {isSplit && (
                     <Input
-                      className="text-xs"
+                      className="text-sm"
                       placeholder={t("transactions.form.splitNotePlaceholder")}
                       value={row.note}
                       onChange={(event) => updateCategoryRow(row.key, { note: event.target.value })}
@@ -1125,7 +1124,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                 </div>
               ))}
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={addCategoryRow}
@@ -1206,14 +1205,14 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
             операция — удалять их нельзя, они были, но и считать нельзя. */}
         {/* Значок вне <label>: внутри щелчок по нему заодно переключал бы
             саму галочку, и объяснение её и включало. */}
-        <div className="flex items-center gap-1.5">
-          <label className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 pr-3">
+          <label className="flex min-w-0 items-center gap-2 text-sm [overflow-wrap:anywhere]">
             <input
               type="checkbox"
               disabled={refundCents > 0}
               checked={refundCents ? fullyRefunded : form.is_excluded}
               onChange={(event) => setForm((prev) => ({ ...prev, is_excluded: event.target.checked }))}
-              className="h-3.5 w-3.5 accent-text-primary"
+              className="h-3.5 w-3.5 shrink-0 accent-text-primary"
             />
             <span>{t("transactions.form.excludedLabel")}</span>
           </label>

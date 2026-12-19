@@ -261,7 +261,7 @@ export function Combobox({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cn(
-          "flex h-9 w-full items-center gap-2 rounded-lg border border-border bg-surface-1 px-3 text-left text-sm text-text-primary outline-none focus:border-series-1 disabled:opacity-50",
+          "flex h-9 min-w-0 w-full items-center gap-2 rounded-lg border border-border bg-surface-1 pl-3 pr-[var(--field-icon-inset)] text-left text-sm text-text-primary outline-none focus:border-series-1 disabled:opacity-50",
           className
         )}
       >
@@ -278,7 +278,7 @@ export function Combobox({
               : (value === "" && emptyLabel) || placeholder}
           </span>
         )}
-        <ChevronDown size={14} className="shrink-0 text-text-muted" />
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
       </button>
 
       {open && box
