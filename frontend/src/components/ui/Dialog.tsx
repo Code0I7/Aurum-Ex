@@ -268,7 +268,7 @@ export function Dialog({ open, onClose, title, headerAction, wide, positionKey, 
       >
         <div
           className={cn(
-            "mb-4 flex shrink-0 items-center justify-between gap-2",
+            "mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2",
             draggable && "cursor-move select-none"
           )}
           // Палец на планшете иначе прокручивал бы страницу под окном
@@ -279,8 +279,8 @@ export function Dialog({ open, onClose, title, headerAction, wide, positionKey, 
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
-          <h2 className="min-w-0 text-base font-semibold text-text-primary">{title}</h2>
-          <span className="flex shrink-0 items-center gap-0.5">
+          <h2 className="min-w-0 flex-auto text-base font-semibold text-text-primary [overflow-wrap:anywhere]">{title}</h2>
+          <span className="ml-auto flex shrink-0 items-center gap-0.5">
             {/* Глаз без подписи: место в шапке занимает название окна, а
                 держать кнопку и читать её подпись всё равно нельзя
                 одновременно. */}

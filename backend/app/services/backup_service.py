@@ -38,6 +38,7 @@ from app.models.recurring import RecurringTransaction
 from app.models.settings import AppSettings
 from app.models.store import Store
 from app.models.tag import Tag
+from app.models.transaction_template import TransactionTemplate
 from app.models.unit import Unit
 from app.models.widget import DashboardWidget
 from app.models.work_period import WorkPeriod
@@ -81,6 +82,7 @@ from app.schemas.backup import (
     GoalContributionBackup,
     RecurringTransactionBackup,
     TagBackup,
+    TransactionTemplateBackup,
     TransactionBackup,
     TransactionCounterpartySplitBackup,
     TransactionSplitBackup,
@@ -137,6 +139,10 @@ async def build_backup(session: AsyncSession) -> BackupPayload:
         app_version=APP_VERSION,
         accounts=[AccountBackup.model_validate(row) for row in accounts],
         categories=[CategoryBackup.model_validate(row) for row in categories],
+        transaction_templates=[
+            TransactionTemplateBackup.model_validate(row)
+            for row in await session.scalars(select(TransactionTemplate).order_by(TransactionTemplate.id))
+        ],
         tags=[TagBackup.model_validate(row) for row in tags],
         transactions=[
             TransactionBackup.model_validate(row, from_attributes=True).model_copy(
@@ -361,6 +367,7 @@ async def restore_backup(session: AsyncSession, payload: BackupPayload) -> None:
         await session.execute(delete(TransactionCounterpartySplit))
         await session.execute(delete(TransferMatchDismissal))
         await session.execute(delete(Transaction))
+        await session.execute(delete(TransactionTemplate))
         await session.execute(delete(Tag))
         await session.execute(delete(Asset))
         await session.execute(delete(Category))
@@ -389,6 +396,7 @@ async def restore_backup(session: AsyncSession, payload: BackupPayload) -> None:
         session.add_all(Account(**row.model_dump()) for row in payload.accounts)
         session.add_all(Category(**row.model_dump()) for row in categories_in_order)
         session.add_all(Asset(**row.model_dump()) for row in payload.assets)
+        session.add_all(TransactionTemplate(**row.model_dump()) for row in payload.transaction_templates)
 
         # Tags and transactions are kept in id-keyed dicts (rather than a
         # plain add_all) — transaction.tags is a relationship, not a column

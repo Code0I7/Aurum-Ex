@@ -306,3 +306,19 @@ def test_every_column_is_in_the_backup():
                 missing.append(f"{table.name}.{column.name} -> {class_name}")
 
     assert not missing, "Колонки не попадают в резервную копию: " + ", ".join(sorted(missing))
+
+
+async def test_quick_templates_round_trip(client: AsyncClient):
+    path = "/transaction-templates"
+    draft = {"form": {"type": "expense", "date": "2026-03-01", "amount": "42"},
+             "categories": [{"category_id": "1"}], "people": [], "items": [], "tags": []}
+    templates = [{"id": "test-trip", "name": "Trip", "draft": draft}]
+    for _ in range(2):
+        assert (await client.post(path, json=templates)).status_code == 204
+    del draft["form"]["date"]
+    assert (await client.get(path)).json() == templates
+    backup = (await client.get("/backup/export")).json()
+    assert (await client.delete(path + "/test-trip")).status_code == 204
+    assert (await client.get(path)).json() == []
+    assert (await client.post("/backup/import", json=backup)).status_code == 200
+    assert (await client.get(path)).json() == templates

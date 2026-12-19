@@ -58,6 +58,8 @@ export function DashboardPage() {
   const days = data?.start_date && data.end_date
     ? Math.max(0, (Math.min(today, Date.parse(data.end_date)) - Date.parse(data.start_date)) / 86_400_000 + 1)
     : 0;
+  const showRate = showSpending && days > 0;
+  const deficit = showDeficit && data ? Number(data.spent) - Number(data.real_income) : 0;
   const rate = data ? savingsRate(Number(data.real_income), Number(data.net)) : null;
   // Сколько из расхода ушло людям. Ноль — подписи нет: объяснять нечего.
   const toPeople = data ? Number(data.to_people) : 0;
@@ -137,7 +139,7 @@ export function DashboardPage() {
           через счёт карточек в коде: их число зависит от данных, и держать
           два места в согласии пришлось бы вручную. */}
       {/* Последняя строка растягивается на всю ширину при любом числе карточек. */}
-      <div className="flex flex-wrap gap-3 sm:gap-4 [&>*]:min-w-0 [&>*]:flex-[1_1_136px] md:[&>*]:basis-[280px]">
+      <div className="flex flex-wrap items-start gap-3 sm:gap-4 [&>*]:min-w-0 [&>*]:flex-[1_1_136px] md:[&>*]:basis-[250px] md:[&>*:has(dl)]:basis-[380px] [&>*:has(dl)]:basis-[330px]">
         <StatCard
           label={t("dashboard.statRealIncomeLabel")}
           value={isLoading ? "…" : formatCurrency(data?.real_income ?? 0)}
@@ -160,14 +162,18 @@ export function DashboardPage() {
               : undefined}
           tone="danger"
         >
-          {showSpending && data && days > 0 && (
-            <dl className="mt-2 space-y-1 text-xs tabular-nums">
-              <div><dt>{t("dashboard.spendingPerDay")}</dt><dd>{formatCurrency(Number(data.spent) / days)}</dd></div>
-              <div><dt>{t("dashboard.spendingPerHour")}</dt><dd>{formatCurrency(Number(data.spent) / days / 24)}</dd></div>
+          {data && (showRate || deficit > 0) && (
+            <dl className="flex min-w-0 flex-[1_1_136px] flex-col divide-y divide-border border-t border-border @[321px]:border-l @[321px]:border-t-0 bg-surface-2/50 text-xs tabular-nums [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div]:justify-center [&>div]:px-3 [&>div]:py-1.5 [&_dt]:text-text-muted [&_dd]:font-medium">
+              {showRate && (
+                <>
+                  <div><dt>{t("dashboard.spendingPerDay")}</dt><dd>{formatCurrency(Number(data.spent) / days)}</dd></div>
+                  <div><dt>{t("dashboard.spendingPerHour")}</dt><dd>{formatCurrency(Number(data.spent) / days / 24)}</dd></div>
+                </>
+              )}
+              {deficit > 0 && (
+                <div role="status"><dt>{t("dashboard.deficitLabel")}</dt><dd className="text-danger">{formatCurrency(deficit)}</dd></div>
+              )}
             </dl>
-          )}
-          {showDeficit && data && Number(data.spent) > Number(data.real_income) && (
-            <p role="status" className="mt-2 text-xs text-danger">{t("dashboard.periodDeficit", { amount: formatCurrency(Number(data.spent) - Number(data.real_income)) })}</p>
           )}
         </StatCard>
         <StatCard

@@ -39,6 +39,7 @@ class CategoryRollupChildItem:
     color: str
     icon: str | None
     amount: Decimal
+    transaction_count: int
 
 
 @dataclass
@@ -131,6 +132,7 @@ async def rollup_spending_by_top_level_category(
     tree = await load_category_tree(session)
 
     amount_by_effective: dict[int, Decimal] = defaultdict(Decimal)
+    txn_ids_by_leaf: dict[int, set[int]] = defaultdict(set)
     txn_ids_by_effective: dict[int, set[int]] = defaultdict(set)
     # effective (top-level) category id -> {actual leaf category_id: amount}
     # — the leaf is the same as the effective id when a contribution was
@@ -140,6 +142,7 @@ async def rollup_spending_by_top_level_category(
         effective_id = tree.top_level_of(category_id) if category_id in categories_by_id else category_id
         amount_by_effective[effective_id] += amount
         amount_by_leaf[effective_id][category_id] += amount
+        txn_ids_by_leaf[category_id].add(transaction_id)
         txn_ids_by_effective[effective_id].add(transaction_id)
 
     items: list[CategoryRollupItem] = []
@@ -157,6 +160,7 @@ async def rollup_spending_by_top_level_category(
                         color=leaf_category.color if leaf_category else "#898781",
                         icon=leaf_category.icon if leaf_category else None,
                         amount=leaf_amount,
+                        transaction_count=len(txn_ids_by_leaf[leaf_id]),
                     )
                 )
         items.append(

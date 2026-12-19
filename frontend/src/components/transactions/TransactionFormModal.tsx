@@ -1,5 +1,5 @@
-import { useEffect, useState, type ComponentProps } from "react";
-import { Bookmark, ChevronDown, Plus, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bookmark, Trash2, Plus, X } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { HelpBadge } from "@/components/ui/HelpBadge";
@@ -14,7 +14,8 @@ import {
   useParticipants,
   useStores,
 } from "@/hooks/useDirectories";
-import { useLocalStorageState } from "@/hooks/useLocalStorageState";
+import { useTransactionTemplates } from "@/hooks/useTransactionTemplates";
+import { useTags } from "@/hooks/useTags";
 import { TagInput } from "@/components/transactions/TagInput";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
@@ -143,22 +144,7 @@ function toCents(value: string): number {
   return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0;
 }
 
-function TransactionSelect(props: ComponentProps<typeof Select>) {
-  return (
-    <div className="relative">
-      <Select {...props} className="appearance-none truncate pr-9" />
-      <ChevronDown
-        size={14}
-        aria-hidden="true"
-        className="pointer-events-none absolute right-[13px] top-1/2 -translate-y-1/2 text-text-muted"
-      />
-    </div>
-  );
-}
-
-interface TransactionTemplate {
-  id: string;
-  name: string;
+interface TemplateDraft {
   form: Omit<typeof EMPTY_FORM, "date">;
   tags: Tag[];
   items: TransactionItemInput[];
@@ -175,7 +161,8 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
 
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [templateName, setTemplateName] = useState("");
-  const [templates, setTemplates] = useLocalStorageState<TransactionTemplate[]>("aurum:transaction-templates", []);
+  const { templates, update } = useTransactionTemplates<TemplateDraft>(open && templatesOpen);
+  const { data: currentTags } = useTags();
   const [form, setForm] = useState(EMPTY_FORM);
   // Разбивка между людьми — своим состоянием, как и строки категорий: это
   // список переменной длины, а не поле формы. Пустой список означает
@@ -648,18 +635,18 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
   }
 
   function saveTemplate() {
-    if (!templateName.trim()) return;
+    if (!templateName.trim() || update.isPending) return;
     const { date: _date, ...fields } = form;
-    setTemplates([...templates, {
-      id: newRowKey(), name: templateName.trim(), form: fields, items, tags,
-      people: peopleRows, categories: categoryRows,
-    }]);
-    setTemplatesOpen(false);
+    update.mutate({
+      id: newRowKey(),
+      name: templateName.trim(),
+      draft: { form: fields, items, tags, people: peopleRows, categories: categoryRows },
+    }, { onSuccess: () => setTemplatesOpen(false) });
   }
 
-  function applyTemplate(template: TransactionTemplate) {
-    setForm({ ...template.form, date: form.date });
-    setTags(template.tags);
+  function applyTemplate(template: TemplateDraft) {
+    setForm({ ...EMPTY_FORM, ...template.form, date: form.date });
+    setTags(currentTags?.filter((tag) => template.tags.some((saved) => saved.id === tag.id)) ?? template.tags);
     setItems(template.items);
     setPeopleRows(template.people);
     setCategoryRows(template.categories);
@@ -678,22 +665,56 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
       headerAction={<button type="button" className="rounded p-1.5 text-text-muted hover:text-text-primary"
         aria-label={t("templates.title")} title={t("templates.title")} aria-expanded={templatesOpen}
         onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => { setTemplateName(form.description); setTemplatesOpen(!templatesOpen); }}>
+        onClick={() => { setTemplateName(form.description.slice(0, 100)); setTemplatesOpen(!templatesOpen); }}>
         <Bookmark size={17} />
       </button>}
       positionKey="transaction-form"
     >
       {templatesOpen && (
-        <section className="mb-3 space-y-2 rounded-lg border border-border p-3">
-          <Label htmlFor="template-name">{t("templates.name")}</Label>
-          <Input id="template-name" value={templateName} maxLength={100} onChange={(event) => setTemplateName(event.target.value)} />
-          <Button type="button" className="h-auto max-w-full whitespace-normal break-words" disabled={!templateName.trim()} onClick={saveTemplate}>{t("templates.save")}</Button>
-          {templates.map((template) => (
-            <div key={template.id} className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="ghost" className="max-w-full break-all whitespace-normal" onClick={() => applyTemplate(template)}>{template.name}</Button>
-              <Button type="button" variant="ghost" onClick={() => setTemplates(templates.filter((item) => item.id !== template.id))}>{t("common.delete")}</Button>
+        <section className="mb-4 space-y-3 rounded-xl border border-border bg-surface-2/40 p-3">
+          <h3 className="text-sm font-semibold">{t("templates.title")}</h3>
+          {templates.isLoading && <p className="text-xs text-text-muted">{t("common.loading")}</p>}
+          {!!templates.data?.length && (
+            <ul className="max-h-48 divide-y divide-border overflow-y-auto rounded-lg bg-surface-1">
+              {templates.data.map(({ id, name, draft }) => (
+                <li key={id} className="flex items-center hover:bg-surface-2">
+                  <button type="button" className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 px-2 py-2.5 text-left text-sm [overflow-wrap:anywhere]"
+                    onClick={() => applyTemplate(draft)}>
+                    <span className="font-medium">{name}</span>
+                    {draft.form.amount && (
+                      <span className="text-xs tabular-nums text-text-muted">
+                        {formatCurrency(draft.form.amount, accounts?.find((a) => String(a.id) === draft.form.account_id)?.currency, true)}
+                      </span>
+                    )}
+                  </button>
+                  <button type="button" aria-label={t("templates.confirmDelete", { name })} disabled={update.isPending}
+                    className="shrink-0 rounded-lg p-2 text-text-muted hover:text-danger"
+                    onClick={async () => {
+                      if (await confirm({
+                        title: t("templates.title"),
+                        message: t("templates.confirmDelete", { name }),
+                        tone: "danger",
+                        confirmLabel: t("common.delete"),
+                      })) update.mutate(id);
+                    }}>
+                    <Trash2 size={15} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form onSubmit={(event) => { event.preventDefault(); saveTemplate(); }}>
+            <Label htmlFor="template-name">{t("templates.name")}</Label>
+            <div className="flex flex-wrap gap-2">
+              <Input id="template-name" className="min-w-0 flex-[1_1_10rem]" value={templateName} maxLength={100}
+                onChange={(event) => setTemplateName(event.target.value)} />
+              <Button type="submit" className="max-w-full flex-auto px-2 [overflow-wrap:anywhere]" title={t("templates.save")}
+                disabled={!templateName.trim() || update.isPending}>
+                <Plus size={16} className="hidden sm:block" />{t("common.save")}
+              </Button>
             </div>
-          ))}
+          </form>
+          {(templates.isError || update.isError) && <p role="alert" className="text-xs text-danger">{t("templates.error")}</p>}
         </section>
       )}
       <form onSubmit={handleSubmit} className="space-y-3 [&_label:not(:has(>input))]:pl-3">
@@ -715,27 +736,10 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            {feeCents > 0 && <p className="text-xs text-text-muted">{t("transactions.withFee", {
-              fee: formatCurrency(feeCents / 100, sourceAccount?.currency),
-              total: formatCurrency(grossCents / 100, sourceAccount?.currency),
-            })}</p>}
-            <Label htmlFor="amount">{t("transactions.form.amountLabel")}</Label>
-            <Input
-              id="amount"
-              className="text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              type="number"
-              step="0.01"
-              min="0.01"
-              required
-              value={form.amount}
-              onChange={(event) => setForm((prev) => ({ ...prev, amount: event.target.value }))}
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,0.8fr)]">
           <div>
             <Label htmlFor="type">{t("transactions.form.typeLabel")}</Label>
-            <TransactionSelect
+            <Select
               id="type"
               value={form.type}
               onChange={(event) => {
@@ -758,27 +762,43 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                   себя, а полученное от жены — доходом. */}
               <option value="external_out">{t("transactions.form.typeExternalOut")}</option>
               <option value="external_in">{t("transactions.form.typeExternalIn")}</option>
-            </TransactionSelect>
+            </Select>
           </div>
-        </div>
-
-        <div>
-          <Label htmlFor="account">{t("transactions.form.accountLabel")}</Label>
-          <TransactionSelect
-            id="account"
-            required
-            value={form.account_id}
-            onChange={(event) => setForm((prev) => ({ ...prev, account_id: event.target.value }))}
-          >
-            <option value="" disabled>
-              {t("transactions.form.selectAccount")}
-            </option>
-            {accounts?.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name}
+          <div>
+            <Label htmlFor="account">{t("transactions.form.accountLabel")}</Label>
+            <Select
+              id="account"
+              required
+              value={form.account_id}
+              onChange={(event) => setForm((prev) => ({ ...prev, account_id: event.target.value }))}
+            >
+              <option value="" disabled>
+                {t("transactions.form.selectAccount")}
               </option>
-            ))}
-          </TransactionSelect>
+              {accounts?.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="amount">{t("transactions.form.amountLabel")}</Label>
+            <Input
+              id="amount"
+              className="text-center"
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              value={form.amount}
+              onChange={(event) => setForm((prev) => ({ ...prev, amount: event.target.value }))}
+            />
+            {feeCents > 0 && <p className="text-xs text-text-muted">{t("transactions.withFee", {
+              fee: formatCurrency(feeCents / 100, sourceAccount?.currency, true),
+              total: formatCurrency(grossCents / 100, sourceAccount?.currency, true),
+            })}</p>}
+          </div>
         </div>
 
         {isSettlement ? (
@@ -913,7 +933,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
               <LabelWithHelp htmlFor="settlement_kind" hintKey="transactions.form.settlementHint">
                 {t("transactions.form.settlementKindLabel")}
               </LabelWithHelp>
-              <TransactionSelect
+              <Select
                 id="settlement_kind"
                 required
                 value={form.settlement_kind}
@@ -936,7 +956,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                     «получено подарками 50 000» врёт, если это была касса на
                     общий подарок. */}
                 <option value="transit">{t("transactions.form.settlementTransit")}</option>
-              </TransactionSelect>
+              </Select>
             </div>
 
             {/* Чьи это деньги. Одного поля на транзит не хватает: в
@@ -1001,7 +1021,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
         ) : form.type === "transfer" ? (
           <div>
             <Label htmlFor="transfer_account">{t("transactions.form.transferAccountLabel")}</Label>
-            <TransactionSelect
+            <Select
               id="transfer_account"
               required
               value={form.transfer_account_id}
@@ -1017,7 +1037,7 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
                     {account.name}
                   </option>
                 ))}
-            </TransactionSelect>
+            </Select>
 
             {/* Вторая сумма — только между разными валютами.
 
@@ -1052,12 +1072,6 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
         ) : (
           <div>
             <Label htmlFor="category">{t("transactions.form.categoryLabel")}</Label>
-            {isSplit && (
-              <label htmlFor="type" className="block cursor-pointer text-xs text-text-muted">
-                {t("category.form.kindLabel")}: {t(form.type === "income" ? "category.kind.income" : "category.kind.expense")}
-              </label>
-            )}
-
             {/* Один список: одна строка — обычная категория, две и больше —
                 разбивка. Ветки категорий не ограничены ничем: ноутбук и
                 клавиатура из одного чека лежат в разных ветках, и это
@@ -1140,11 +1154,6 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
           </div>
         )}
 
-        <div>
-          <Label htmlFor="transaction-tags">{t("transactions.form.tagsLabel")}</Label>
-          <TagInput value={tags} onChange={setTags} />
-        </div>
-
         {/* Кто и где. Оба поля необязательны и стоят внизу: они уточняют
             запись, а не определяют её, и требовать их при быстром вводе
             значило бы отпугнуть от ввода вообще. */}
@@ -1173,6 +1182,11 @@ export function TransactionFormModal({ open, onClose, transaction }: Transaction
               onCreate={async (name) => (await createStore.mutateAsync({ name })).id}
             />
           </div>
+        </div>
+
+        <div>
+          <Label htmlFor="transaction-tags">{t("transactions.form.tagsLabel")}</Label>
+          <TagInput value={tags} onChange={setTags} />
         </div>
 
         {form.type === "expense" && (

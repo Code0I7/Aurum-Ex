@@ -164,7 +164,7 @@ async def get_category_ranking_report(
             children=[
                 CategoryRankingChildItem(
                     category_id=child.category_id, name=child.name, color=child.color, icon=child.icon,
-                    amount=child.amount,
+                    amount=child.amount, transaction_count=child.transaction_count,
                 )
                 for child in row.children
             ],

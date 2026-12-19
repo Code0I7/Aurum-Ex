@@ -29,6 +29,7 @@ from app.api.routes import (
     settings as settings_routes,
     settlements,
     tags,
+    transaction_templates,
     transactions,
     transfer_matches,
     work_periods,
@@ -128,6 +129,7 @@ app.include_router(advice.router, prefix="/api", dependencies=_protected)
 app.include_router(goals.router, prefix="/api", dependencies=_protected)
 app.include_router(recurring.router, prefix="/api", dependencies=_protected)
 app.include_router(cash_flow.router, prefix="/api", dependencies=_protected)
+app.include_router(transaction_templates.router, prefix="/api", dependencies=_protected)
 app.include_router(tags.router, prefix="/api", dependencies=_protected)
 app.include_router(spreadsheet_import.router, prefix="/api", dependencies=_protected)
 app.include_router(crypto.router, prefix="/api", dependencies=_protected)

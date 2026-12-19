@@ -1,4 +1,3 @@
-import { formatCurrency } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -145,11 +144,6 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {report && report.transaction_count > 0 && (
-        <p className="break-words rounded-lg border border-border p-3 text-sm">
-          {report.category_name} · {t("reports.averageCheck")}: {formatCurrency(Number(report.total_amount) / report.transaction_count)}
-        </p>
-      )}
       <CategorySpendingChart report={report} isLoading={isReportLoading} />
 
       <CategoryRankingCard

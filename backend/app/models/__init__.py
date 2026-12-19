@@ -15,6 +15,7 @@ from app.models.recurring import RecurringTransaction
 from app.models.settings import AppSettings
 from app.models.store import Store
 from app.models.tag import Tag
+from app.models.transaction_template import TransactionTemplate
 from app.models.transaction import Transaction, TransactionItem, TransactionSplit
 from app.models.transfer_match import TransferMatchDismissal
 from app.models.unit import Unit
@@ -51,6 +52,7 @@ __all__ = [
     "Session",
     "Store",
     "Tag",
+    "TransactionTemplate",
     "Transaction",
     "TransactionItem",
     "TransactionSplit",

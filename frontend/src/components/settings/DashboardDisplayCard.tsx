@@ -6,6 +6,7 @@ export function DashboardDisplayCard() {
   const { t } = useTranslation();
   const [showSpending, setShowSpending] = useLocalStorageState("aurum:dashboard-spending", false);
   const [showDeficit, setShowDeficit] = useLocalStorageState("aurum:dashboard-deficit", false);
+  const [showAverage, setShowAverage] = useLocalStorageState("aurum:report-average-check", false);
 
   return (
     <Card>
@@ -18,6 +19,10 @@ export function DashboardDisplayCard() {
         <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-text-primary" checked={showDeficit} onChange={(event) => setShowDeficit(event.target.checked)} />
           {t("dashboard.showDeficit")}
+        </label>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-text-primary" checked={showAverage} onChange={(event) => setShowAverage(event.target.checked)} />
+          {t("reports.showAverage")}
         </label>
       </CardContent>
     </Card>

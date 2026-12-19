@@ -31,15 +31,17 @@ const TONE_CLASSES: Record<NonNullable<StatCardProps["tone"]>, string> = {
 
 export function StatCard({ label, value, hintKey, caption, children, tone = "default" }: StatCardProps) {
   return (
-    <Card className="break-words p-4 sm:p-5 [overflow-wrap:anywhere]">
-      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
-        {label}
-        {hintKey && <HelpBadge hintKey={hintKey} />}
-      </p>
-      <p className={cn("mt-1.5 text-2xl font-semibold tabular-nums sm:text-[28px]", TONE_CLASSES[tone])}>
-        {value}
-      </p>
-      {caption && <p className="mt-1 text-xs text-text-muted">{caption}</p>}
+    <Card className="@container flex flex-wrap overflow-hidden break-words [overflow-wrap:anywhere]">
+      <div className="min-w-0 flex-[1_1_185px] self-center p-4 sm:p-5">
+        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
+          {label}
+          {hintKey && <HelpBadge hintKey={hintKey} />}
+        </p>
+        <p className={cn("mt-1.5 text-2xl font-semibold tabular-nums sm:text-[28px]", TONE_CLASSES[tone])}>
+          {value}
+        </p>
+        {caption && <p className="mt-1 text-xs text-text-muted">{caption}</p>}
+      </div>
       {children}
     </Card>
   );
