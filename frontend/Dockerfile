@@ -10,6 +10,8 @@ FROM nginx:1.27-alpine
 # docker-entrypoint.d/20-basic-auth.sh.
 RUN apk add --no-cache openssl
 COPY --from=build /app/dist /usr/share/nginx/html
+# Vite preserves public/ file permissions from restrictive server checkouts.
+RUN chmod -R a+rX /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker-entrypoint.d/20-basic-auth.sh /docker-entrypoint.d/20-basic-auth.sh
 # sed strips any stray CR: cloned on Windows with core.autocrlf=true the
@@ -23,4 +25,4 @@ RUN sed -i 's/\r$//' /docker-entrypoint.d/20-basic-auth.sh \
 EXPOSE 80
 
 HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=5 \
-    CMD wget -qO- http://127.0.0.1:80/api/health || exit 1
+    CMD wget -qO- http://127.0.0.1:80/api/health && wget -qO /dev/null http://127.0.0.1:80/brand/favicon-32.png && wget -qO /dev/null http://127.0.0.1:80/brand/plate-dark.png || exit 1
