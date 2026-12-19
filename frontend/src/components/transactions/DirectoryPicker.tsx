@@ -91,7 +91,7 @@ export function DirectoryPicker({
 
   if (adding) {
     return (
-      <div className="flex gap-1.5">
+      <div className="flex min-w-0 gap-2">
         <Input
           id={id}
           value={name}
@@ -118,9 +118,9 @@ export function DirectoryPicker({
           onClick={() => void commit()}
           disabled={busy || name.trim() === ""}
           aria-label={t("common.save")}
-          className="shrink-0 rounded-lg border border-border px-2 text-text-muted hover:bg-surface-2 hover:text-text-primary disabled:opacity-40"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-text-muted hover:bg-surface-2 hover:text-text-primary disabled:opacity-40"
         >
-          <Check size={15} />
+          <Check size={16} />
         </button>
         <button
           type="button"
@@ -129,16 +129,16 @@ export function DirectoryPicker({
             setName("");
           }}
           aria-label={t("common.cancel")}
-          className="shrink-0 rounded-lg border border-border px-2 text-text-muted hover:bg-surface-2 hover:text-text-primary"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-text-muted hover:bg-surface-2 hover:text-text-primary"
         >
-          <X size={15} />
+          <X size={16} />
         </button>
       </div>
     );
   }
 
   return (
-    <div className="flex gap-1.5">
+    <div className="flex min-w-0 gap-2">
       {/* Свой список, а не браузерный: нативный рисуется средствами
           системы, и как он выглядит на конкретной связке «браузер плюс
           телефон», не знает никто. Заодно появляется поиск, без которого
@@ -158,9 +158,9 @@ export function DirectoryPicker({
         onClick={() => setAdding(true)}
         aria-label={t("common.add")}
         title={t("common.add")}
-        className="shrink-0 rounded-lg border border-border px-2 text-text-muted hover:bg-surface-2 hover:text-text-primary"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-text-muted hover:bg-surface-2 hover:text-text-primary"
       >
-        <Plus size={15} />
+        <Plus size={16} />
       </button>
     </div>
   );

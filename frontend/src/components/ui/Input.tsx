@@ -5,6 +5,7 @@ import type {
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
+import { ChevronDown } from "lucide-react";
 import { HelpBadge } from "@/components/ui/HelpBadge";
 import type { TranslationKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={cn(
-        "h-9 w-full rounded-lg border border-border bg-surface-1 px-3 text-sm text-text-primary outline-none focus:border-series-1",
+        "h-9 min-w-0 w-full rounded-lg border border-border bg-surface-1 px-3 text-sm text-text-primary outline-none focus:border-series-1",
         className
       )}
       {...props}
@@ -37,16 +38,25 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
 }
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  const dropdown = !props.multiple && (props.size ?? 1) <= 1;
   return (
-    <select
-      className={cn(
-        "h-9 w-full rounded-lg border border-border bg-surface-1 px-3 text-sm text-text-primary outline-none focus:border-series-1",
-        className
+    <span className={cn("relative block w-full min-w-0", className)}>
+      <select
+        className={cn(
+          "w-full rounded-lg border border-border bg-surface-1 px-3 text-sm text-text-primary outline-none focus:border-series-1 disabled:opacity-50",
+          dropdown && "h-9 appearance-none truncate pr-10"
+        )}
+        {...props}
+      >
+        {children}
+      </select>
+      {dropdown && (
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[calc(var(--field-icon-inset)+1px)] top-1/2 size-4 -translate-y-1/2 text-text-muted"
+        />
       )}
-      {...props}
-    >
-      {children}
-    </select>
+    </span>
   );
 }
 

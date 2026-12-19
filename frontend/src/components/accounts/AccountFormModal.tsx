@@ -168,7 +168,7 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
             операций его не видно вовсе — отсюда и вопрос «откуда сразу
             5 210,40». Дата нужна, чтобы остаток встал в нужный месяц в
             движении денежных средств; пустая означает «до начала учёта». */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] items-end gap-3">
           <div>
             <Label htmlFor="account-opening">{t("account.form.openingBalanceLabel")}</Label>
             <Input
@@ -216,7 +216,7 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
             <Label htmlFor="default-tx-fee">{t("account.defaultFee")}</Label>
             <Input id="default-tx-fee" type="number" step="0.01" min="0" value={form.default_tx_fee}
               onChange={(event) => setForm((prev) => ({ ...prev, default_tx_fee: event.target.value }))} />
-            <Label htmlFor="next-charge-date">{t("account.nextCharge")}</Label>
+            <Label className="mt-3" htmlFor="next-charge-date">{t("account.nextCharge")}</Label>
             <Input id="next-charge-date" type="date" value={form.next_charge_date}
               onChange={(event) => setForm((prev) => ({ ...prev, next_charge_date: event.target.value }))} />
           </div>
