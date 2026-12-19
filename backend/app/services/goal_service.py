@@ -372,7 +372,7 @@ async def add_contribution(session: AsyncSession, goal_id: int, payload: GoalCon
     # Счёт взноса: указанный или, если не указан, счёт самой цели — так
     # ведёт себя привычный случай «одна цель, одна карта», и заставлять
     # выбирать счёт там, где он и так один, незачем.
-    account_id = payload.account_id if payload.account_id is not None else goal.account_id
+    account_id = payload.account_id if "account_id" in payload.model_fields_set else goal.account_id
 
     if payload.amount < 0 and account_id is not None:
         # Вернуть можно только то, что с этого счёта откладывали. Иначе

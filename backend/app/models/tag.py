@@ -23,4 +23,6 @@ class Tag(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
 
+    is_archived: Mapped[bool] = mapped_column(default=False, server_default="false")
+
     transactions: Mapped[list["Transaction"]] = relationship(secondary=transaction_tags, back_populates="tags")

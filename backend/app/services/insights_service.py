@@ -281,6 +281,16 @@ async def get_financial_alerts(session: AsyncSession) -> AlertsResponse:
             )
         )
 
+    renewals = await session.execute(
+        select(Account.name, Account.next_charge_date).where(
+            Account.kind == AccountKind.VIRTUAL_CARD, Account.is_archived.is_(False),
+            Account.next_charge_date.between(today, today + timedelta(days=7)),
+        ).order_by(Account.next_charge_date, Account.id)
+    )
+    for name, renewal_date in renewals:
+        alerts.append(FinancialAlert(key="virtual_card_renewal", severity="info",
+                                     params={"name": name, "date": renewal_date.isoformat()}))
+
     for credit in await _credit_payments_due(session):
         alerts.append(
             FinancialAlert(

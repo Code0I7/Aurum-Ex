@@ -10,6 +10,8 @@ class CashFlowPoint(BaseModel):
     income: Decimal
     expense: Decimal
     net: Decimal
+    # Уже вычтено из expense. Выделено для отдельной серии на графике.
+    settlement_inflow: Decimal = Decimal("0")
     # Начальный остаток счетов, открытых в этом месяце. Уже включён в income
     # (или в expense, если остаток отрицательный) — выделен отдельно, чтобы
     # столбец «доход» в месяце открытия счёта не выглядел необъяснимым
@@ -28,6 +30,7 @@ class DayPoint(BaseModel):
     income: Decimal
     expense: Decimal
     net: Decimal
+    settlement_inflow: Decimal = Decimal("0")
     # Начальный остаток счетов, открытых в этот день. Уже включён в income
     # или в expense — см. CashFlowPoint.opening.
     opening: Decimal = Decimal("0")

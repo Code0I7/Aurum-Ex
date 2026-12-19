@@ -410,11 +410,15 @@ async def get_dashboard_summary(
                 income=point.income,
                 expense=point.expense,
                 net=point.net,
+                settlement_inflow=point.settlement_inflow,
             )
             for point in cash_flow.points
         ],
         daily=[
-            DayPoint(date=point.date, income=point.income, expense=point.expense, net=point.net)
+            DayPoint(
+                date=point.date, income=point.income, expense=point.expense, net=point.net,
+                settlement_inflow=point.settlement_inflow,
+            )
             for point in daily
         ],
     )

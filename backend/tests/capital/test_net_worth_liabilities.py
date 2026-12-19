@@ -83,3 +83,13 @@ async def test_a_card_with_no_debt_changes_nothing(client: AsyncClient):
 
     assert Decimal(summary["current"]) == Decimal("900.00")
     assert Decimal(summary["liabilities"]) == Decimal("0")
+
+async def test_virtual_card_counts_in_capital_but_not_liquidity(client: AsyncClient):
+    await _account(client, "Sample checking", "checking", "1000")
+    card = await _account(client, "Sample virtual card", "virtual_card", "300")
+    await _spend(client, card["id"], "100")
+
+    summary = await _summary(client)
+
+    assert Decimal(summary["current"]) == Decimal("1200")
+    assert Decimal(summary["liquid"]) == Decimal("1000")

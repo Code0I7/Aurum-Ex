@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
 from app.models.tag import Tag
-from app.schemas.tag import TagCreate, TagRead
+from app.schemas.tag import TagArchive, TagCreate, TagRead
 
 router = APIRouter(prefix="/tags", tags=["tags"])
 
@@ -27,6 +28,37 @@ async def create_tag(payload: TagCreate, session: AsyncSession = Depends(get_ses
         return tag
     tag = Tag(name=name)
     session.add(tag)
+    await session.commit()
+    await session.refresh(tag)
+    return tag
+
+
+@router.patch("/{tag_id}", response_model=TagRead)
+async def rename_tag(tag_id: int, payload: TagCreate, session: AsyncSession = Depends(get_session)) -> Tag:
+    tag = await session.get(Tag, tag_id)
+    if tag is None:
+        raise HTTPException(status_code=404, detail="Tag not found")
+    duplicate = await session.scalar(
+        select(Tag.id).where(Tag.id != tag_id, func.lower(Tag.name) == payload.name.lower()).limit(1)
+    )
+    if duplicate is not None:
+        raise HTTPException(status_code=409, detail="Tag name already exists")
+    tag.name = payload.name
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="Tag name already exists") from error
+    await session.refresh(tag)
+    return tag
+
+
+@router.put("/{tag_id}/archive", response_model=TagRead)
+async def archive_tag(tag_id: int, payload: TagArchive, session: AsyncSession = Depends(get_session)) -> Tag:
+    tag = await session.get(Tag, tag_id)
+    if tag is None:
+        raise HTTPException(status_code=404, detail="Tag not found")
+    tag.is_archived = payload.is_archived
     await session.commit()
     await session.refresh(tag)
     return tag

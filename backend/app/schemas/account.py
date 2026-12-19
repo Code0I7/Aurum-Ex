@@ -41,6 +41,8 @@ class AccountBase(BaseModel):
     # означал бы, что новый счёт молча заводится в чужой валюте.
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     opening_balance: Decimal = Decimal("0")
+    default_tx_fee: Decimal | None = Field(default=None, ge=0, decimal_places=2, max_digits=18)
+    next_charge_date: date_ | None = None
     opening_date: date_ | None = None
     allow_negative: bool | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -57,6 +59,8 @@ class AccountUpdate(BaseModel):
     bank_id: int | None = None
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     opening_balance: Decimal | None = None
+    default_tx_fee: Decimal | None = Field(default=None, ge=0, decimal_places=2, max_digits=18)
+    next_charge_date: date_ | None = None
     opening_date: date_ | None = None
     allow_negative: bool | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")

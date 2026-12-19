@@ -165,10 +165,9 @@ class Transaction(Base, TimestampMixin):
     # остаток на карте. Расхождение с банком в эти дни — не ошибка, а разница
     # между «что у меня есть» и «что успело вернуться».
     #
-    # Чего признак НЕ описывает: частичный возврат. Если удержали доставку
-    # или комиссию за отказ, эта часть действительно потрачена, и её нужно
-    # занести отдельной тратой — иначе она пропадёт вместе с исключённой
-    # покупкой.
+    # При частичном возврате amount хранит остаток расхода. При полном
+    # исходная сумма остаётся в исключённой записи для истории.
+    refunded_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), default=Decimal("0"), server_default="0")
     is_excluded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     account: Mapped["Account"] = relationship(back_populates="transactions", foreign_keys=[account_id])

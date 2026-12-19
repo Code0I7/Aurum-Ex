@@ -50,6 +50,7 @@ class CategoryRankingItem(BaseModel):
 
 
 class CategoryRankingReport(BaseModel):
+    average_check: Decimal | None = None
     start_date: date_ | None
     end_date: date_ | None
     total_amount: Decimal

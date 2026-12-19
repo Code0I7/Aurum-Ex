@@ -43,6 +43,8 @@ class AccountBackup(BaseModel):
     nature: AccountNature = AccountNature.ASSET
     bank_id: int | None = None
     opening_balance: Decimal = Decimal("0")
+    default_tx_fee: Decimal | None = Field(default=None, ge=0, decimal_places=2, max_digits=18)
+    next_charge_date: date_ | None = None
     opening_date: date_ | None = None
     allow_negative: bool = False
 
@@ -70,6 +72,7 @@ class TagBackup(BaseModel):
 
     id: int
     name: str
+    is_archived: bool = False
 
 
 class TransactionBackup(BaseModel):
@@ -108,6 +111,7 @@ class TransactionBackup(BaseModel):
     counterparty_id: int | None = None
     transit_party_id: int | None = None
     settlement_kind: SettlementKind | None = None
+    refunded_amount: Decimal = Decimal("0")
     is_excluded: bool = False
     day_order: int = 0
 

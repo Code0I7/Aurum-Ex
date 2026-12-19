@@ -175,3 +175,20 @@ async def test_changing_the_destination_currency_keeps_the_balance_still(client:
     moved = next(row for row in listing if row["type"] == "transfer")
     assert moved["transfer_currency"] == "USD"
     assert Decimal(moved["transfer_amount"]) == Decimal("500.00")
+
+
+async def test_funding_rate_uses_prior_topups_of_this_card(client: AsyncClient):
+    source = await _account(client, "Sample source", "RUB")
+    card = await _account(client, "Sample destination", "USD")
+    for paid, received in [("900", "10"), ("2100", "20")]:
+        status, _ = await _transfer(client, source, card, paid, transfer_amount=received)
+        assert status == 201
+    purchase = await client.post("/transactions", json={
+        "account_id": card["id"], "type": "expense", "amount": "5", "date": "2026-03-06",
+    })
+    assert purchase.status_code == 201
+    status, _ = await _transfer(client, source, card, "700", transfer_amount="10", date="2026-03-07")
+    assert status == 201
+    page = await client.get("/transactions", params={"type": "expense"})
+    expense = next(row for row in page.json()["items"] if row["id"] == purchase.json()["id"])
+    assert Decimal(expense["funding_rate"]) == Decimal("100")

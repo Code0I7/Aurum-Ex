@@ -725,3 +725,17 @@ async def test_delete_transaction_cascades_its_splits(client: AsyncClient, accou
     # category filter would still find a (now-orphaned) match.
     resp = await client.get("/transactions", params={"category_id": sweets})
     assert resp.json()["total"] == 0
+
+
+async def test_refund_adjusts_original_purchase(client, account_id):
+    created = await client.post("/transactions", json={
+        "account_id": account_id, "type": "expense", "date": "2026-01-15", "amount": "40.00",
+    })
+    assert created.status_code == 201
+    url = f"/transactions/{created.json()['id']}"
+    for refund, amount, excluded in [("10", "30.00", False), ("40", "40.00", True), ("0", "40.00", False)]:
+        response = await client.patch(url, json={"refunded_amount": refund})
+        assert response.status_code == 200
+        assert response.json()["amount"] == amount
+        assert response.json()["is_excluded"] is excluded
+    assert (await client.patch(url, json={"refunded_amount": "41"})).status_code == 400

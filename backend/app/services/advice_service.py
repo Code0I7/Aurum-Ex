@@ -179,9 +179,25 @@ async def _savings_rate_trend_advice(session: AsyncSession, year: int, month: in
     )
 
 
+async def _budget_pressure_advice(session: AsyncSession, year: int, month: int) -> AdviceItem | None:
+    status = await get_budget_status(session, year, month)
+    item = max(status.items, key=lambda row: row.percent, default=None)
+    if item is None or item.percent < 80:
+        return None
+
+    return AdviceItem(
+        key="budget_over_limit" if item.is_over_budget else "budget_near_limit",
+        tone="warning" if item.is_over_budget else "neutral",
+        params={"category": item.category_name, "amount": float(abs(item.remaining))},
+    )
+
+
 async def get_advice(session: AsyncSession) -> AdviceResponse:
     today = date.today()
-    generators = (_rising_category_advice, _unbudgeted_top_category_advice, _savings_rate_trend_advice)
+    generators = (
+        _rising_category_advice, _unbudgeted_top_category_advice,
+        _savings_rate_trend_advice, _budget_pressure_advice,
+    )
 
     items: list[AdviceItem] = []
     for generate in generators:

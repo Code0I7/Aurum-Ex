@@ -14,6 +14,7 @@ class AccountKind(str, enum.Enum):
     CHECKING = "checking"
     SAVINGS = "savings"
     CREDIT_CARD = "credit_card"
+    VIRTUAL_CARD = "virtual_card"
     CASH = "cash"
     INVESTMENT = "investment"
     # Кошелёк или счёт на бирже. Отдельно от инвестиционного: у него другая
