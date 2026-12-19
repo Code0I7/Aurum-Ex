@@ -1,6 +1,7 @@
 import { Lightbulb, TrendingUp, TriangleAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { useAdvice } from "@/hooks/useAdvice";
+import { displayDate } from "@/lib/dateField";
 import { formatCurrency } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
 import { translateCategoryName } from "@/lib/categoryLabels";
@@ -24,6 +25,28 @@ const TONE_ICONS: Record<AdviceItem["tone"], typeof Lightbulb> = {
 // ever interpolate raw numbers.
 function adviceMessage(item: AdviceItem, t: ReturnType<typeof useTranslation>["t"]): string {
   switch (item.key) {
+    case "goal_reached":
+      return t("advice.goalReached", {
+        goal: item.params.goal,
+        amount: formatCurrency(Number(item.params.amount)),
+      });
+    case "goal_due_soon":
+    case "goal_overdue":
+      return t(item.key === "goal_overdue" ? "advice.goalOverdue" : "advice.goalDueSoon", {
+        goal: item.params.goal,
+        date: displayDate(String(item.params.date)),
+        amount: formatCurrency(Number(item.params.amount)),
+      });
+    case "uncategorized_purchases":
+      return t("advice.uncategorized", {
+        count: item.params.count,
+        amount: formatCurrency(Number(item.params.amount)),
+      });
+    case "repayments_above_purchases":
+      return t("advice.repayments", {
+        returned: formatCurrency(Number(item.params.returned)),
+        purchases: formatCurrency(Number(item.params.purchases)),
+      });
     case "rising_category":
       return t("advice.risingCategory", {
         category: translateCategoryName(String(item.params.category)),
@@ -77,7 +100,7 @@ export function AdvicePage() {
                     className={`flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ${TONE_STYLES[item.tone]}`}
                   >
                     <Icon size={16} className="mt-0.5 shrink-0" />
-                    <span>{adviceMessage(item, t)}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{adviceMessage(item, t)}</span>
                   </div>
                 );
               })}

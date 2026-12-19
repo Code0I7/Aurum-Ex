@@ -73,7 +73,7 @@ account / asset data as everything else; thresholds are configurable via [Settin
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/insights/alerts` | Active alerts (negative cash flow streak, declining capital, over-budget category, risky allocation, idle cash). |
-| `GET` | `/advice` | Plain-language observations (rising spending categories, unbudgeted top expenses, savings-rate trend). |
+| `GET` | `/advice` | Current-month spending, savings, budget pressure, net repayments, uncategorized purchases (3+), and active goals (target met, overdue, or due within 14 days). At most one observation per type. |
 
 Both return a `key` + machine-readable `params` per item rather than pre-rendered text — the
 frontend interpolates a localized message client-side, so build your own message from `key`/`params`
