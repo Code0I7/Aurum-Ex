@@ -214,7 +214,14 @@ class PlanRead(PlanBase):
     model_config = {"from_attributes": True}
 
 
+class PlanningYears(BaseModel):
+    transactions: list[int]
+    work: list[int]
+    visibility: dict[str, bool]
+
+
 class MonthCellOut(BaseModel):
+    plan_ids: list[int]
     month: int
     planned: Decimal
     actual: Decimal

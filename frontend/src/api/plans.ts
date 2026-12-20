@@ -2,8 +2,32 @@ import { api } from "@/api/client";
 import type { HourlyRates } from "@/lib/hours";
 import type { Plan, PlanInput, PlanOverview, Watchlist, WorkPeriod, WorkPeriodInput } from "@/types";
 
-export function fetchPlanYears() {
-  return api.get<{ transactions: number[]; work: number[] }>("/plans/years");
+interface PlanYears {
+  transactions: number[];
+  work: number[];
+  visibility: Record<number, boolean>;
+}
+
+export function changePlanYear({ year, visible }: { year: number; visible: boolean }) {
+  return api.patch<PlanYears>("/plans/years", { [year]: visible });
+}
+
+export async function fetchPlanYears() {
+  // Переносим старые настройки один раз, не затирая выбор с другого устройства.
+  const legacy: Record<number, boolean> = {};
+  const keys = ["aurum:planning-extra-years", "aurum:planning-hidden-years"];
+  try {
+    for (const key of keys) {
+      const values = JSON.parse(localStorage.getItem(key) ?? "[]");
+      if (Array.isArray(values)) for (const value of values) {
+        if (Number.isInteger(value) && value >= 1970 && value <= 2200) legacy[value] = key === keys[0];
+      }
+    }
+  } catch { /* Хранилище браузера может быть недоступно. */ }
+  if (!Object.keys(legacy).length) return api.get<PlanYears>("/plans/years");
+  const years = await api.patch<PlanYears>("/plans/years?initial=true", legacy);
+  try { keys.forEach(key => localStorage.removeItem(key)); } catch { /* Повторный перенос безопасен. */ }
+  return years;
 }
 
 export function fetchPlans() {

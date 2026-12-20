@@ -5,16 +5,22 @@
 ожидание на годы вперёд, из которого складывается картина года. Свести их в
 один ресурс значило бы заставить выбирать между предупреждением и прогнозом.
 """
-from fastapi import APIRouter, Depends, Query
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import Field
 from sqlalchemy import extract, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
+from app.models.settings import AppSettings
 from app.models.transaction import Transaction
 from app.models.work_period import WorkPeriod
 from app.schemas.plan import (
     MonthCellOut,
     PlanCreate,
+    PlanningYears,
     PlanOverviewOut,
     PlanRead,
     PlanRowOut,
@@ -31,12 +37,15 @@ from app.services.plan_service import (
     update_plan,
 )
 
+from app.services.settings_service import get_or_create_app_settings
+
 router = APIRouter(prefix="/plans", tags=["plans"])
 
 
 def _cell(cell) -> MonthCellOut:
     return MonthCellOut(
         month=cell.month,
+        plan_ids=cell.plan_ids,
         planned=cell.planned,
         actual=cell.actual,
         deviation=cell.deviation,
@@ -56,12 +65,40 @@ async def read_plans(session: AsyncSession = Depends(get_session)) -> list[PlanR
 
 
 @router.get("/years")
-async def read_plan_years(session: AsyncSession = Depends(get_session)) -> dict[str, list[int]]:
+async def read_plan_years(session: AsyncSession = Depends(get_session)) -> PlanningYears:
     # В общем календаре есть промежуточные годы без операций.
     year = extract("year", Transaction.date)
     transactions = await session.scalars(select(year).distinct().order_by(year))
     work = await session.scalars(select(WorkPeriod.year).distinct().order_by(WorkPeriod.year))
-    return {"transactions": [int(value) for value in transactions], "work": list(work)}
+    settings = await get_or_create_app_settings(session)
+    return PlanningYears(transactions=[int(value) for value in transactions], work=list(work),
+                         visibility=settings.planning_years)
+
+
+@router.patch("/years")
+async def update_plan_years(
+    changes: dict[Annotated[int, Field(ge=1970, le=2200)], bool],
+    initial: bool = False,
+    session: AsyncSession = Depends(get_session),
+) -> PlanningYears:
+    await get_or_create_app_settings(session)
+    # Merge under a row lock so simultaneous edits on two devices survive.
+    settings = await session.scalar(select(AppSettings).where(AppSettings.id == 1)
+                                    .with_for_update().execution_options(populate_existing=True))
+    years = await read_plan_years(session)
+    visibility = dict(years.visibility)
+    for year, visible in changes.items():
+        key = str(year)
+        if initial and key in visibility:
+            continue
+        if not visible and (year == date.today().year or year in years.transactions):
+            if initial:
+                continue
+            raise HTTPException(status_code=409, detail="Year is in use")
+        visibility[key] = visible
+    settings.planning_years = visibility
+    await session.commit()
+    return years.model_copy(update={"visibility": visibility})
 
 
 @router.get("/overview", response_model=PlanOverviewOut)
