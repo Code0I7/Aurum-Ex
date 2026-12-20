@@ -111,7 +111,7 @@ export function ColorHive({ value, onChange }: ColorHiveProps) {
         ))}
       </svg>
 
-      <div className="flex justify-center gap-1">
+      <div className="flex flex-wrap justify-center gap-1">
         {GREYS.map((color) => (
           <button
             key={color}

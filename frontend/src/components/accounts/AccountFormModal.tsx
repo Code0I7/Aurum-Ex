@@ -1,3 +1,4 @@
+import { CategoryColorPicker } from "@/components/categories/CategoryColorPicker";
 import { brands, detectBrand } from "./cardBrands";
 import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
@@ -65,7 +66,8 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
     setError(null);
   }, [open, account]);
 
-  const suggested = detectBrand(banks?.find(b => String(b.id) === form.bank_id)?.name ?? "", form.bin) ?? detectBrand(form.name);
+  const bank = banks?.find(b => String(b.id) === form.bank_id);
+  const suggested = detectBrand(bank?.name ?? "", form.bin) ?? detectBrand(form.name);
   const chosen = form.brand ? brands.find(b => b.id === form.brand) : suggested;
   const isSaving = createAccount.isPending || updateAccount.isPending;
   // Настоящая смена валюты, а не то же значение, пришедшее вместе с
@@ -236,12 +238,19 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
               <Input inputMode="numeric" autoComplete="off" maxLength={4} pattern="[0-9]{4}"
                 value={form.last} onChange={e => setForm({ ...form, last: e.target.value.replace(/[^0-9]/g, "") })} />
             </label>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex flex-wrap items-center gap-2">{t("card.color")}
-                <input type="color" value={form.color || chosen?.color || "#435069"}
-                  onChange={e => setForm({ ...form, color: e.target.value })} />
-              </label>
-              {form.color && <button type="button" onClick={() => setForm({ ...form, color: "" })}>{t("card.auto")}</button>}
+            <div className="min-w-0 space-y-2" role="group" aria-label={t("card.color")}>
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                <span className="text-text-muted">{t("card.color")}</span>
+                <button type="button" disabled={!form.color}
+                  className="text-series-1 disabled:text-text-muted [overflow-wrap:anywhere]"
+                  onClick={() => setForm(prev => ({ ...prev, color: "" }))}>
+                  {t("card.auto")}
+                </button>
+              </div>
+              <CategoryColorPicker
+                value={form.color || chosen?.color || bank?.color || "#435069"}
+                onChange={color => setForm(prev => ({ ...prev, color }))}
+              />
             </div>
           </div>
         </details>
