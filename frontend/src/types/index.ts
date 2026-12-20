@@ -939,6 +939,8 @@ export interface BudgetInput {
 }
 
 export interface BudgetStatus {
+  daily_limit?: string | null;
+  daily_kind?: "day" | "workday" | "weekday" | null;
   // null у строки, выведенной из плана: своей записи в бюджетах нет,
   // править и удалять её надо в «Планировании».
   budget_id: number | null;

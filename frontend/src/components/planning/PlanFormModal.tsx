@@ -24,6 +24,8 @@ function nextDay(date: string): string {
 }
 
 interface PlanFormModalProps {
+  year: number;
+  quarter: number;
   open: boolean;
   onClose: () => void;
   plan?: Plan | null;
@@ -58,7 +60,7 @@ const EMPTY_FORM = {
   note: "",
 };
 
-export function PlanFormModal({ open, onClose, plan }: PlanFormModalProps) {
+export function PlanFormModal({ open, onClose, plan, year, quarter }: PlanFormModalProps) {
   const { t } = useTranslation();
   const createPlan = useCreatePlan();
   const updatePlan = useUpdatePlan();
@@ -106,15 +108,16 @@ export function PlanFormModal({ open, onClose, plan }: PlanFormModalProps) {
         }))
       );
     } else {
-      // Новый план начинается с первого числа текущего месяца: план на
-      // половину месяца всё равно действует на весь — см. plan_service.
+      // В другом квартале начинаем с его первого месяца, в текущем с сегодняшнего месяца.
       const now = new Date();
-      const first = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+      const current = year === now.getFullYear() && (!quarter || quarter === Math.floor(now.getMonth() / 3) + 1);
+      const month = current ? now.getMonth() + 1 : quarter ? (quarter - 1) * 3 + 1 : 1;
+      const first = `${year}-${String(month).padStart(2, "0")}-01`;
       setForm(EMPTY_FORM);
       setRule(DEFAULT_RECURRENCE);
       setPeriods([emptyPeriod(first)]);
     }
-  }, [open, plan]);
+  }, [open, plan, year, quarter]);
 
   function updatePeriod(key: string, patch: Partial<PeriodRow>) {
     setPeriods((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));

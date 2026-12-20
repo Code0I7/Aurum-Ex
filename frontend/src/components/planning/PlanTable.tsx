@@ -1,200 +1,135 @@
 import { useState } from "react";
-import { useTranslation } from "@/lib/i18n";
-import { formatCurrency, getMonthLabels } from "@/lib/format";
-import { getLanguage } from "@/lib/i18n";
+import { ArrowDownRight, ArrowUpRight, ChevronDown, PiggyBank } from "lucide-react";
+import { useCategories } from "@/hooks/useCategories";
+import { getCategoryIcon } from "@/lib/icons";
+import { Card } from "@/components/ui/Card";
+import { getShowCents, useTranslation } from "@/lib/i18n";
+import { formatCurrency, formatSignedCurrency, getIntlLocale, getMonthLabels } from "@/lib/format";
 import { translateCategoryName } from "@/lib/categoryLabels";
 import type { PlanMonthCell, PlanOverview, PlanRow } from "@/types";
+import "./PlanTable.css";
 
-interface PlanTableProps {
-  overview: PlanOverview;
+type Values = { planned: number; actual: number; deviation: number };
+
+function amounts(cells: PlanMonthCell[]): Values {
+  const cents = (field: "actual" | "planned") =>
+    cells.reduce((sum, cell) => sum + Math.round(Number(cell[field]) * 100), 0);
+  const planned = cents("planned");
+  const actual = cents("actual");
+  return { planned: planned / 100, actual: actual / 100, deviation: (actual - planned) / 100 };
 }
 
-type Mode = "planned" | "actual" | "deviation";
+// Плюс в расходах означает перерасход. Свободные средства читаются как доход.
+function tone(delta: number, expense: boolean) {
+  if (delta === 0) return "text-text-muted";
+  return (expense ? delta < 0 : delta > 0) ? "text-success" : "text-danger";
+}
 
-/**
- * Год целиком: категории по строкам, месяцы по столбцам.
- *
- * В исходной таблице на каждый месяц приходилось пять колонок — план,
- * процент от дохода, факт, процент, отклонение, — и лист уезжал вправо на
- * шестьдесят столбцов. Здесь показывается одна величина за раз, а
- * переключатель наверху решает какая: три числа в одной клетке всё равно
- * невозможно прочесть, а разница между ними — это и есть третий режим.
- */
-export function PlanTable({ overview }: PlanTableProps) {
-  const { t } = useTranslation();
-  const [mode, setMode] = useState<Mode>("planned");
-  const months = getMonthLabels(getLanguage());
-
-  const modes: Array<{ key: Mode; label: string }> = [
-    { key: "planned", label: t("planning.planned") },
-    { key: "actual", label: t("planning.actual") },
-    { key: "deviation", label: t("planning.deviation") },
+export function PlanTable({ overview, quarter }: { overview: PlanOverview; quarter: number }) {
+  const { t, language, currency } = useTranslation();
+  const { data: categories } = useCategories();
+  const byId = new Map(categories?.map(c => [c.id, c]));
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const months = getMonthLabels(language);
+  const visible = (cells: PlanMonthCell[]) => cells.filter(c => !quarter || Math.ceil(c.month / 3) === quarter);
+  const labels = [t("planning.planned"), t("planning.actual"), t("planning.deviation")];
+  const decimals = getShowCents() ? 2 : 0;
+  const formatter = new Intl.NumberFormat(getIntlLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  const show = (value: number) => value === 0 ? "-" : formatter.format(value);
+  // Итоги API рассчитаны до подъёма подкатегорий в родительские строки.
+  // Суммирование видимых строк повторно учло бы дочерние расходы.
+  const groups = [
+    { id: "income", label: t("planning.incomeTotal"), cells: visible(overview.income_totals), Icon: ArrowUpRight },
+    { id: "expense", label: t("planning.expenseTotal"), cells: visible(overview.expense_totals), Icon: ArrowDownRight },
+    { id: "free", label: t("planning.free"), cells: visible(overview.free_totals), Icon: PiggyBank },
   ];
 
-  return (
-    <div>
-      <div className="mb-3 flex flex-wrap gap-1">
-        {modes.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => setMode(item.key)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-              mode === item.key
-                ? "bg-surface-2 text-text-primary"
-                : "text-text-muted hover:bg-surface-2 hover:text-text-primary"
-            }`}
-          >
-            {item.label}
-          </button>
+  function line(group: typeof groups[number], row?: PlanRow) {
+    const cells = row ? visible(row.months) : group.cells;
+    const expanded = !collapsed.includes(group.id);
+    const category = byId.get(row?.category_id ?? -1);
+    const Icon = getCategoryIcon(category?.icon ?? null);
+    const label = row ? translateCategoryName(row.name) : group.label;
+    return (
+      <tr key={row ? row.category_id ?? row.path : group.id} className={row ? "" : "summary"}>
+        <th scope="row" title={row ? row.path.split(" · ").map(translateCategoryName).join(" · ") : label}>
+          <div className="flex items-center justify-between gap-1">
+            {row || group.id === "free" ? (
+              // Отступ только у подписи. Столбцы сумм не сдвигаются вместе с веткой.
+              <span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]" style={{ paddingLeft: Math.min(row?.depth ?? 0, 4) * 10 }}>
+                {category && <span className="grid size-7 shrink-0 place-items-center rounded-full"
+                  style={{ color: category.color, backgroundColor: `color-mix(in srgb, ${category.color} 14%, transparent)` }}>
+                  <Icon size={15} />
+                </span>}
+                {label}
+              </span>
+            ) : (
+              <button type="button" className="flex min-w-0 items-center gap-1 [overflow-wrap:anywhere]" aria-expanded={expanded}
+                onClick={() => setCollapsed(keys => expanded ? [...keys, group.id] : keys.filter(k => k !== group.id))}>
+                <ChevronDown size={14} className={expanded ? "shrink-0" : "shrink-0 -rotate-90"} />{label}
+              </button>
+            )}
+            <span className="plan-key"><span>{labels[0]}</span><span>{labels[1]}</span><span>Δ</span></span>
+          </div>
+        </th>
+        {[...cells.map(c => amounts([c])), amounts(cells)].map(({ planned, actual, deviation }, index) => (
+          <td key={index}>
+            <div className="plan-values">
+              <span className="text-series-1" title={labels[0]}>{show(planned)}</span>
+              <span title={labels[1]}>{show(actual)}</span>
+              <span title={labels[2]} className={tone(deviation, group.id === "expense")}>
+                {deviation > 0 ? "+" : ""}{show(deviation)}
+              </span>
+            </div>
+          </td>
         ))}
-      </div>
-
-      {/* Двенадцать месяцев не помещаются на телефон ни при каком раскладе,
-          поэтому таблица прокручивается вбок, а колонка с названием
-          категории прибита к левому краю — иначе, докрутив до декабря, не
-          понять, чья это строка. */}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
-          <thead>
-            <tr className="text-xs uppercase tracking-wide text-text-muted">
-              <th className="sticky left-0 z-10 bg-surface-1 py-2 pr-3 text-left font-medium">
-                {t("planning.category")}
-              </th>
-              {months.map((label) => (
-                <th key={label} className="px-2 py-2 text-right font-medium">
-                  {label.slice(0, 3)}
-                </th>
-              ))}
-              <th className="py-2 pl-3 text-right font-medium">{t("planning.year")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {overview.rows.map((row) => (
-              <BodyRow key={`${row.category_id ?? "none"}-${row.name}`} row={row} mode={mode} />
-            ))}
-          </tbody>
-          <tfoot>
-            <TotalsRow label={t("planning.incomeTotal")} cells={overview.income_totals} mode={mode} isIncome />
-            {/* Расходы — не «по-доходному»: перерасход в этой полосе должен
-                краснеть так же, как в строке любой траты выше. */}
-            <TotalsRow label={t("planning.expenseTotal")} cells={overview.expense_totals} mode={mode} />
-            {/* Свободные средства — то, ради чего вся таблица: сколько
-                осталось бы, если бы всё шло по плану, и сколько осталось.
-                Читаются как доход: больше — лучше. */}
-            <TotalsRow label={t("planning.free")} cells={overview.free_totals} mode={mode} isIncome emphasis />
-          </tfoot>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function valueOf(cell: PlanMonthCell, mode: Mode): number {
-  if (mode === "planned") return Number(cell.planned);
-  if (mode === "actual") return Number(cell.actual);
-  return Number(cell.deviation);
-}
-
-function BodyRow({ row, mode }: { row: PlanRow; mode: Mode }) {
-  const total =
-    mode === "planned"
-      ? Number(row.planned_total)
-      : mode === "actual"
-        ? Number(row.actual_total)
-        : Number(row.actual_total) - Number(row.planned_total);
-
-  return (
-    <tr className="border-b border-border/40">
-      {/* Вложенность отступом, как на вкладке категорий, а не путём в
-          каждой строке: «Продукты · Молочное · Сыр» в узкой колонке
-          обрезается ровно на том конце, который и нужен. Путь остаётся
-          подсказкой при наведении.
-
-          Отступ — только у этой ячейки. Числа стоят в своих ячейках и с
-          места не двигаются: сдвиг всей строки развалил бы колонку месяцев,
-          по которой таблицу и читают сверху вниз. */}
-      <th
-        className="sticky left-0 z-10 truncate bg-surface-1 py-2 pr-3 text-left font-normal"
-        title={row.path.split(" · ").map(translateCategoryName).join(" · ")}
-        style={{ paddingLeft: row.depth * 14 }}
-      >
-        {row.depth > 0 && <span className="mr-1 text-text-muted">└</span>}
-        {translateCategoryName(row.name)}
-      </th>
-      {row.months.map((cell) => (
-        <Cell key={cell.month} value={valueOf(cell, mode)} mode={mode} isIncome={row.kind === "income"} />
-      ))}
-      <Cell value={total} mode={mode} isIncome={row.kind === "income"} strong />
-    </tr>
-  );
-}
-
-function TotalsRow({
-  label,
-  cells,
-  mode,
-  isIncome,
-  emphasis,
-}: {
-  label: string;
-  cells: PlanMonthCell[];
-  mode: Mode;
-  /** Больше плана — это хорошо (доход, свободные средства) или плохо
-   *  (расход). Раньше стояло жёстко «хорошо» для всех трёх полос, и
-   *  перерасход по итогу расходов подсвечивался зелёным. */
-  isIncome?: boolean;
-  emphasis?: boolean;
-}) {
-  const total = cells.reduce((sum, cell) => sum + valueOf(cell, mode), 0);
-  return (
-    <tr className={emphasis ? "border-t-2 border-border" : "border-t border-border/60"}>
-      <th
-        className={`sticky left-0 z-10 bg-surface-1 py-2 pr-3 text-left ${
-          emphasis ? "font-semibold" : "font-medium"
-        }`}
-      >
-        {label}
-      </th>
-      {cells.map((cell) => (
-        <Cell key={cell.month} value={valueOf(cell, mode)} mode={mode} isIncome={!!isIncome} strong={emphasis} />
-      ))}
-      <Cell value={total} mode={mode} isIncome={!!isIncome} strong />
-    </tr>
-  );
-}
-
-/**
- * Клетка. Цветом красится только режим отклонения: в режимах «план» и
- * «факт» цвет означал бы, что сумма сама по себе хорошая или плохая, а это
- * неправда — 40 000 расхода при 45 000 дохода нормальны.
- */
-function Cell({
-  value,
-  mode,
-  isIncome,
-  strong,
-}: {
-  value: number;
-  mode: Mode;
-  isIncome: boolean;
-  strong?: boolean;
-}) {
-  let color = "text-text-secondary";
-  if (mode === "deviation" && value !== 0) {
-    // Для дохода плюс — хорошо, для расхода плюс — перерасход. Знак один и
-    // тот же, смысл противоположный, поэтому цвет зависит от вида строки.
-    const good = isIncome ? value > 0 : value < 0;
-    color = good ? "text-success" : "text-danger";
+      </tr>
+    );
   }
 
   return (
-    <td
-      className={`px-2 py-2 text-right tabular-nums ${color} ${strong ? "font-semibold" : ""}`}
-      // Ноль намеренно прочерк: пустая клетка читается быстрее, чем поле
-      // нулей, а «плана не было» и «план ноль» — одно и то же.
-    >
-      {value === 0 ? <span className="text-text-muted">-</span> : formatCurrency(value)}
-    </td>
+    <div className="plan-overview space-y-4">
+      <div className="grid gap-3 md:grid-cols-3">
+        {groups.map(({ id, label, cells, Icon }) => {
+          const values = amounts(cells);
+          return (
+            <Card key={id} className="p-3 sm:p-4 [overflow-wrap:anywhere]">
+              <div className="flex items-center gap-2 text-xs font-medium uppercase text-text-secondary">
+                {id === "free" && <Icon size={16} className="shrink-0 text-series-1" />}
+                {label}
+                {id !== "free" && <Icon size={16} className={id === "expense" ? "shrink-0 text-danger" : "shrink-0 text-success"} />}
+              </div>
+              <p className="my-1 text-xl font-semibold tabular-nums xl:text-2xl" title={labels[1]}>{formatCurrency(values.actual)}</p>
+              <div className="flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
+                <span className="text-text-secondary">{labels[0]} {formatCurrency(values.planned)}</span>
+                <span className={tone(values.deviation, id === "expense")}>{formatSignedCurrency(values.deviation)}</span>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+      <Card className="plan-scroll p-2 sm:p-3" key={quarter}>
+        <table className={quarter ? "quarter" : ""} aria-label={t("planning.comparison")}>
+          <thead>
+            <tr>
+              <th scope="col">{t("planning.category")} · {currency}</th>
+              {[...groups[0].cells.map(c => months[c.month - 1]), t("planning.total")].map(label => (
+                <th scope="col" key={label}>
+                  {label}
+                  <div className="plan-values">{labels.map(l => <span key={l}>{l}</span>)}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {groups.slice(0, 2).map(group => (
+            <tbody key={group.id}>
+              {line(group)}
+              {!collapsed.includes(group.id) && overview.rows.filter(row => row.kind === group.id).map(row => line(group, row))}
+            </tbody>
+          ))}
+          <tfoot>{line(groups[2])}</tfoot>
+        </table>
+      </Card>
+    </div>
   );
 }

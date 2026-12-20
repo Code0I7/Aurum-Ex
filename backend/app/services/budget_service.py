@@ -23,7 +23,7 @@ budget_exceeded proactive alert (services/insights_service.py).
 import calendar
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from fastapi import HTTPException
@@ -33,11 +33,11 @@ from sqlalchemy.orm import selectinload
 
 from app.models.budget import Budget
 from app.models.category import Category
-from app.models.enums import CategoryKind, TransactionType
+from app.models.enums import CategoryKind, PlanFrequency, TransactionType
 from app.models.transaction import Transaction, TransactionSplit
 from app.models.plan import Plan
 from app.services.category_tree import load_category_tree
-from app.services.plan_service import workdays_by_month, expand_plan
+from app.services.plan_service import monthly_parts, workdays_by_month
 from app.services.transaction_service import converted_only, counted_only, split_base_amount
 from app.schemas.budget import BudgetCreate, BudgetStatus, BudgetStatusResponse, BudgetUpdate
 
@@ -98,10 +98,13 @@ class _Line:
     monthly_limit: Decimal
     # None — строка выведена из плана, своей записи в бюджетах нет.
     budget_id: int | None
+    windows: list[tuple[date, date]] | None = None
+    daily_limit: Decimal | None = None
+    daily_kind: str | None = None
 
 
 async def _plan_lines(
-    session: AsyncSession, year: int, month: int, taken: set[int]
+    session: AsyncSession, year: int, month: int
 ) -> list[_Line]:
     """Строки, выведенные из планов на этот месяц.
 
@@ -109,7 +112,7 @@ async def _plan_lines(
     дохода, а не потолок траты, и полоса «истрачено 96%» для него означала
     бы обратное тому, что происходит.
 
-    Категории, у которых есть свой бюджет, пропускаются: свой главнее.
+    Свой бюджет заменяет месячный лимит. Дневная ставка остаётся ориентиром.
 
     Несколько планов на одну категорию складываются — «связь 700» и
     «интернет 500» это две записи, а строка одна. Так же они складываются и
@@ -122,7 +125,7 @@ async def _plan_lines(
                 # ленивая загрузка в асинхронной сессии падает.
                 select(Plan)
                 .options(selectinload(Plan.periods))
-                .where(Plan.category_id.is_not(None), Plan.category_id.not_in(taken or {0}))
+                .where(Plan.category_id.is_not(None), Plan.is_active.is_(True))
             )
         )
         .scalars()
@@ -132,22 +135,41 @@ async def _plan_lines(
         return []
 
     workdays = (await workdays_by_month(session, year)).get((year, month))
+    today = date.today()
+    active_on = today if (year, month) == (today.year, today.month) else None
     limits: dict[int, Decimal] = defaultdict(Decimal)
+    windows: dict[int, list[tuple[date, date]]] = defaultdict(list)
+    rates: dict[int, list[tuple[str | None, Decimal]]] = defaultdict(list)
     for plan in plans:
-        amount = expand_plan(plan, year, month, workdays)
-        if amount:
-            limits[plan.category_id] += amount
+        for start, end, amount, rate in monthly_parts(plan, year, month, workdays, active_on):
+            if not amount:
+                continue
+            category_id = plan.category_id
+            limits[category_id] += amount
+            windows[category_id].append((start, end))
+            kind = None
+            if plan.kind is PlanFrequency.DAY and plan.repeat_every == 1:
+                kind = "workday" if plan.workdays_only else "weekday" if plan.skip_weekends else "day"
+            rates[category_id].append((kind, rate))
     if not limits:
         return []
 
     categories = (
         (await session.execute(select(Category).where(Category.id.in_(limits)))).scalars().all()
     )
-    return [
-        _Line(category=category, monthly_limit=limits[category.id], budget_id=None)
-        for category in categories
-        if category.kind is CategoryKind.EXPENSE
-    ]
+    result = []
+    for category in categories:
+        if category.kind is not CategoryKind.EXPENSE:
+            continue
+        cid = category.id
+        line = _Line(category, limits[cid], None, windows[cid])
+        # Не складываем дневные ставки за разные сроки или разные графики.
+        kinds = {kind for kind, _ in rates[cid]}
+        if len(kinds) == 1 and None not in kinds and len(set(windows[cid])) == 1:
+            line.daily_kind = kinds.pop()
+            line.daily_limit = sum(rate for _, rate in rates[cid])
+        result.append(line)
+    return result
 
 
 async def get_budget_status(session: AsyncSession, year: int, month: int) -> BudgetStatusResponse:
@@ -158,7 +180,15 @@ async def get_budget_status(session: AsyncSession, year: int, month: int) -> Bud
         _Line(category=budget.category, monthly_limit=budget.monthly_limit, budget_id=budget.id)
         for budget in budgets
     ]
-    lines.extend(await _plan_lines(session, year, month, {budget.category_id for budget in budgets}))
+    manual = {line.category.id: line for line in lines}
+    for planned in await _plan_lines(session, year, month):
+        existing = manual.get(planned.category.id)
+        if existing is None:
+            lines.append(planned)
+        elif planned.daily_limit:
+            existing.daily_limit = planned.daily_limit
+            existing.daily_kind = planned.daily_kind
+            existing.windows = planned.windows
     if not lines:
         return BudgetStatusResponse(year=year, month=month, items=[])
 
@@ -189,7 +219,7 @@ async def get_budget_status(session: AsyncSession, year: int, month: int) -> Bud
     # Лимит бюджета задан в валюте установки, и сравнивать с ним можно
     # только траты в ней же.
     plain_stmt = (
-        select(Transaction.category_id, func.coalesce(func.sum(Transaction.amount_base), 0))
+        select(Transaction.date, Transaction.category_id, func.coalesce(func.sum(Transaction.amount_base), 0))
         .where(
             Transaction.category_id.in_(counted_ids),
             Transaction.type == TransactionType.EXPENSE,
@@ -198,11 +228,11 @@ async def get_budget_status(session: AsyncSession, year: int, month: int) -> Bud
             Transaction.date >= start,
             Transaction.date <= end,
         )
-        .group_by(Transaction.category_id)
+        .group_by(Transaction.date, Transaction.category_id)
     )
     split_stmt = (
         select(
-            TransactionSplit.category_id,
+            Transaction.date, TransactionSplit.category_id,
             func.coalesce(func.sum(split_base_amount(TransactionSplit.amount)), 0),
         )
         .join(Transaction, Transaction.id == TransactionSplit.transaction_id)
@@ -214,20 +244,31 @@ async def get_budget_status(session: AsyncSession, year: int, month: int) -> Bud
             Transaction.date >= start,
             Transaction.date <= end,
         )
-        .group_by(TransactionSplit.category_id)
+        .group_by(Transaction.date, TransactionSplit.category_id)
     )
-    spent_by_category: dict[int, Decimal] = defaultdict(Decimal)
-    for category_id, amount in (await session.execute(plain_stmt)).all():
-        spent_by_category[category_id] += amount
-    for category_id, amount in (await session.execute(split_stmt)).all():
-        spent_by_category[category_id] += amount
+    by_category = defaultdict(list)
+    for stmt in (plain_stmt, split_stmt):
+        for day, category_id, amount in await session.execute(stmt):
+            by_category[category_id].append((day, amount))
 
     items = []
+    cutoff = min(date.today(), end)
     for line in lines:
-        spent = spent_by_category.get(line.category.id, Decimal("0")) + sum(
-            (spent_by_category.get(child_id, Decimal("0")) for child_id in children_by_parent[line.category.id]),
-            Decimal("0"),
-        )
+        daily = defaultdict(Decimal)
+        for cid in [line.category.id, *children_by_parent[line.category.id]]:
+            for day, amount in by_category[cid]:
+                if line.budget_id is not None or any(lo <= day <= hi for lo, hi in line.windows or []):
+                    daily[day] += amount
+        spent = sum(daily.values(), Decimal("0"))
+        high_days = 0
+        if line.daily_limit:
+            high_days = sum(
+                cutoff - timedelta(days=6) <= day <= cutoff
+                and any(lo <= day <= hi for lo, hi in line.windows or [])
+                and (line.daily_kind != "weekday" or day.weekday() < 5)
+                and value >= line.daily_limit * Decimal("1.5")
+                for day, value in daily.items()
+            )
         percent = float(spent / line.monthly_limit * 100) if line.monthly_limit else 0.0
         items.append(
             BudgetStatus(
@@ -237,6 +278,9 @@ async def get_budget_status(session: AsyncSession, year: int, month: int) -> Bud
                 category_name=line.category.name,
                 category_color=line.category.color,
                 category_icon=line.category.icon,
+                daily_limit=line.daily_limit,
+                daily_kind=line.daily_kind,
+                high_days=high_days,
                 monthly_limit=line.monthly_limit,
                 spent=spent,
                 remaining=line.monthly_limit - spent,

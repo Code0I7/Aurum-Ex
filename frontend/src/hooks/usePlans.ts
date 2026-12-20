@@ -16,7 +16,9 @@ import type { PlanInput, WorkPeriodInput } from "@/types";
 function useInvalidatePlans() {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: ["plans"] });
+    for (const key of ["plans", "budget-status", "financial-alerts", "advice"]) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
   };
 }
 
@@ -55,6 +57,7 @@ export function useWorkPeriods(year: number) {
 }
 
 export function useSaveWorkPeriod() {
+  const invalidate = useInvalidatePlans();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: WorkPeriodInput) => saveWorkPeriod(input),
@@ -62,7 +65,7 @@ export function useSaveWorkPeriod() {
       queryClient.invalidateQueries({ queryKey: ["work-periods"] });
       // Отработанные дни меняют планы «в рабочий день» — таблицу года надо
       // пересчитать, иначе февраль останется по календарным дням.
-      queryClient.invalidateQueries({ queryKey: ["plans"] });
+      invalidate();
     },
   });
 }

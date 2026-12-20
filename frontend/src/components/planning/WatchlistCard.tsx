@@ -38,12 +38,12 @@ export function WatchlistCard({ year }: { year: number }) {
 
   return (
     <Card>
-      <CardHeader className="items-start">
-        <div className="flex items-center gap-2">
-          <CardTitle>{t("watchlist.title")}</CardTitle>
+      <CardHeader className="flex-wrap items-start">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <CardTitle className="min-w-0 [overflow-wrap:anywhere]">{t("watchlist.title")}</CardTitle>
           <HelpBadge hintKey="watchlist.hint" />
         </div>
-        <Button variant="secondary" onClick={() => setPickerOpen(true)}>
+        <Button className="h-auto min-h-9 max-w-full flex-wrap px-2 py-1 [overflow-wrap:anywhere]" variant="secondary" onClick={() => setPickerOpen(true)}>
           <Eye size={16} />
           {t("watchlist.choose")}
         </Button>
@@ -56,11 +56,11 @@ export function WatchlistCard({ year }: { year: number }) {
         ) : (
           // Двенадцать месяцев не помещаются на телефон ни при каком
           // раскладе: таблица прокручивается вбок, название прибито слева.
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto [scrollbar-color:var(--text-muted)_var(--surface-1)]">
             <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
               <thead>
                 <tr className="text-xs uppercase tracking-wide text-text-muted">
-                  <th className="sticky left-0 z-10 bg-surface-1 py-2 pr-3 text-left font-medium">
+                  <th className="sm:sticky left-0 z-10 bg-surface-1 py-2 pr-3 text-left font-medium">
                     {t("planning.category")}
                   </th>
                   {months.map((label) => (
@@ -103,7 +103,7 @@ function WatchTableRow({ row }: { row: WatchRow }) {
           хранятся там по-английски: без перевода в русском интерфейсе
           строка читалась «Dining Out», хотя во всех остальных таблицах —
           «Кафе и рестораны». Разделитель тот же, что у сервера. */}
-      <th className="sticky left-0 z-10 truncate bg-surface-1 py-2 pr-3 text-left font-normal">
+      <th className="sm:sticky left-0 z-10 truncate bg-surface-1 py-2 pr-3 text-left font-normal">
         {row.path.split(" · ").map(translateCategoryName).join(" · ")}
       </th>
       {row.months.map((amount, index) => (

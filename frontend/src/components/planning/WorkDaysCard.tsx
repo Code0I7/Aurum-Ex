@@ -71,7 +71,7 @@ export function WorkDaysCard({ year }: { year: number }) {
             Два текста об одном расходятся при первой правке, а на телефоне
             занимали четверть карточки. */}
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[22rem] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
                 <th className="py-2 pr-3 font-medium">{t("planning.month")}</th>

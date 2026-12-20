@@ -1,5 +1,11 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { PillSelector } from "@/components/layout/PillSelector";
+import { YearSelector } from "@/components/layout/YearSelector";
+import { useTransactionYears } from "@/hooks/useTransactions";
+import { useCategories } from "@/hooks/useCategories";
+import { getCategoryIcon } from "@/lib/icons";
+import { translateCategoryName } from "@/lib/categoryLabels";
 import { PageActions } from "@/components/layout/PageActions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +18,7 @@ import { useTranslation } from "@/lib/i18n";
 import { describeRecurrence } from "@/lib/recurrence";
 import { useSessionState } from "@/hooks/useSessionState";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { displayDate } from "@/lib/dateField";
 import { formatCurrency } from "@/lib/format";
 import type { Plan } from "@/types";
 
@@ -47,9 +54,22 @@ function currentAmount(plan: Plan, year: number): string {
 export function PlanningPage() {
   const { t, language } = useTranslation();
   const [year, setYear] = useSessionState("aurum:planning-year", new Date().getFullYear());
-  const { data: overview, isLoading } = usePlanOverview(year);
+  const [tab, setTab] = useSessionState("aurum:planning-tab", "overview");
+  const [quarter, setQuarter] = useSessionState("aurum:planning-quarter", Math.floor(new Date().getMonth() / 3) + 1);
+  const { data: years } = useTransactionYears();
+  const { data: categories } = useCategories();
+  const byId = new Map(categories?.map(c => [c.id, c]));
+  const { data: overview, isLoading, isError } = usePlanOverview(year);
   const { data: plans } = usePlans();
   const deletePlan = useDeletePlan();
+  const availableYears = [...new Set([
+    ...(years ?? []), year,
+    ...Array.from({ length: 11 }, (_, i) => new Date().getFullYear() + i - 5),
+    year - 1, year + 1,
+    ...(plans ?? []).flatMap(p => p.periods.flatMap(period =>
+      [period.valid_from, period.valid_to].filter(Boolean).map(d => Number(d?.slice(0, 4)))
+    )),
+  ])].filter(y => y >= 1970 && y <= 2200);
   const confirm = useConfirm();
 
   // Только планы, действующие в выбранном году. Плана «связь 700 ₽»
@@ -98,126 +118,119 @@ export function PlanningPage() {
 
   return (
     <div className="space-y-5">
-      <Card>
-        <CardHeader className="items-start">
-          <div>
-            <CardTitle>{t("nav.planning")}</CardTitle>
-            {/* Описание раздела живёт в подсказке (!) в шапке — тот же
-                текст двумя местами расходится при первой правке. */}
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 rounded-md border border-border">
-              <button
-                type="button"
-                onClick={() => setYear((value) => value - 1)}
-                className="px-2.5 py-1.5 text-sm text-text-muted hover:text-text-primary"
-                aria-label={t("planning.previousYear")}
-              >
-                ‹
-              </button>
-              <span className="min-w-[3.5rem] text-center text-sm font-medium tabular-nums">{year}</span>
-              <button
-                type="button"
-                onClick={() => setYear((value) => value + 1)}
-                className="px-2.5 py-1.5 text-sm text-text-muted hover:text-text-primary"
-                aria-label={t("planning.nextYear")}
-              >
-                ›
-              </button>
-            </div>
-            <PageActions>
-              <Button onClick={openCreate}>
-                <Plus size={16} />
-                {t("common.add")}
-              </Button>
-            </PageActions>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading || !overview ? (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PillSelector value={tab} onChange={setTab} options={[
+          { value: "overview", label: t("nav.planning") },
+          { value: "time", label: t("planning.workTitle") },
+        ]} />
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {tab === "overview" && (
+            <PillSelector value={quarter} onChange={setQuarter} options={[
+              ...[1, 2, 3, 4].map(number => ({ value: number, label: t("planning.quarter", { number }) })),
+              { value: 0, label: t("planning.fullYear") },
+            ]} />
+          )}
+          <YearSelector years={availableYears} year={year} onChange={setYear} />
+        </div>
+      </div>
+      {tab === "time" ? <WorkDaysCard year={year} /> : (
+        <>
+          <PageActions>
+            <Button onClick={openCreate} aria-label={t("common.add")} className="px-2.5 sm:px-3.5">
+              <Plus size={16} /><span className="hidden sm:inline">{t("common.add")}</span>
+            </Button>
+          </PageActions>
+          {isError ? <p role="alert">{t("planning.loadError")}</p> : isLoading || !overview ? (
             <p className="py-10 text-center text-sm text-text-muted">{t("common.loading")}</p>
           ) : overview.rows.length === 0 ? (
             <p className="py-10 text-center text-sm text-text-muted">{t("planning.empty")}</p>
           ) : (
-            <PlanTable overview={overview} />
+            <PlanTable overview={overview} quarter={quarter} />
           )}
-        </CardContent>
-      </Card>
 
-      {/* Список наблюдения — под таблицей года: сначала картина целиком,
-          потом те несколько категорий, за которыми следят отдельно. */}
-      <WatchlistCard year={year} />
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("planning.plansTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {plansThisYear.length === 0 ? (
-              <p className="py-6 text-center text-sm text-text-muted">{t("planning.noPlansThisYear", { year })}</p>
-            ) : (
-              <ul className="divide-y divide-gridline">
-                {plansThisYear.map((plan) => (
-                  <li key={plan.id} className="flex items-center gap-3 py-2.5">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">
-                        {plan.category_name ?? t("planning.noCategory")}
-                      </span>
-                      {/* Расписание словами — тем же предложением, что
-                          стоит под формой: «каждые 2 недели по
-                          понедельникам». Раньше здесь было одно слово из
-                          трёх возможных, и после первого же «раз в
-                          квартал» оно перестало бы что-либо значить. */}
-                      <span className="block truncate text-xs text-text-muted">
-                        {describeRecurrence(plan, language)}
-                        {plan.note && ` · ${plan.note}`}
-                      </span>
-                    </span>
-                    {/* Сумма отрезка, действующего в выбранном году. Их
-                        может быть несколько — тогда рядом стоит счётчик: без
-                        него строка показывала бы одно число там, где план на
-                        год состоит из двух. */}
-                    <span className="shrink-0 text-right text-sm tabular-nums">
-                      {formatCurrency(currentAmount(plan, year))}
-                      <span className="text-xs text-text-muted">
-                        {plan.kind === "day" ? t("planning.perDay") : t("planning.perMonth")}
-                      </span>
-                      {periodsInYear(plan, year) > 1 && (
-                        <span className="block text-xs font-normal text-text-muted">
-                          {t("planning.periodCount", { count: periodsInYear(plan, year) })}
+          {/* Годовое наблюдение за отдельными категориями остаётся под сводкой. */}
+          <WatchlistCard year={year} />
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("planning.plansTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {plansThisYear.length === 0 ? (
+                <p className="py-6 text-center text-sm text-text-muted">{t("planning.noPlansThisYear", { year })}</p>
+              ) : (
+                <ul className="divide-y divide-gridline">
+                  {plansThisYear.map((plan) => {
+                    const period = periodsOfYear(plan, year).at(-1);
+                    const category = byId.get(plan.category_id ?? -1);
+                    const Icon = getCategoryIcon(category?.icon ?? null);
+                    const color = category?.color ?? "var(--series-1)";
+                    return (
+                      <li key={plan.id} className={`flex flex-wrap items-center gap-2 py-2 ${plan.is_active ? "" : "opacity-60"}`}>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full"
+                          style={{ color, backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)` }}>
+                          <Icon size={16} />
                         </span>
-                      )}
-                    </span>
-                    <span className="flex shrink-0 gap-1">
-                      <button
-                        type="button"
-                        aria-label={t("common.edit")}
-                        onClick={() => openEdit(plan)}
-                        className="rounded-md p-1.5 text-text-muted hover:bg-surface-2 hover:text-text-primary"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={t("common.delete")}
-                        onClick={() => handleDelete(plan)}
-                        className="rounded-md p-1.5 text-text-muted hover:bg-surface-2 hover:text-danger"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                        <span className="min-w-0 flex-1 basis-36">
+                          <span className="block truncate text-sm font-medium">
+                            {plan.category_name ? translateCategoryName(plan.category_name) : t("planning.noCategory")}
+                          </span>
+                          {/* Расписание словами — тем же предложением, что
+                              стоит под формой: «каждые 2 недели по
+                              понедельникам». Раньше здесь было одно слово из
+                              трёх возможных, и после первого же «раз в
+                              квартал» оно перестало бы что-либо значить. */}
+                          <span className="block text-xs text-text-muted [overflow-wrap:anywhere]">
+                            {describeRecurrence(plan, language)}
+                            {period && ` · ${displayDate(period.valid_from)}`}
+                            {period?.valid_to && ` - ${displayDate(period.valid_to)}`}
+                            {plan.note && ` · ${plan.note}`}
+                          </span>
+                        </span>
+                        {/* Сумма отрезка, действующего в выбранном году. Их
+                            может быть несколько — тогда рядом стоит счётчик: без
+                            него строка показывала бы одно число там, где план на
+                            год состоит из двух. */}
+                        <span className="ml-auto min-w-0 text-right text-sm font-medium tabular-nums [overflow-wrap:anywhere]">
+                          {formatCurrency(currentAmount(plan, year))}
+                          <span className="text-xs text-text-muted">
+                            {plan.workdays_only ? " · " + t("budget.workday") : plan.kind === "day" ? t("planning.perDay")
+                              : plan.kind === "month" && plan.repeat_every === 1 && !plan.month_day_mode ? t("planning.perMonth") : null}
+                          </span>
+                          {periodsInYear(plan, year) > 1 && (
+                            <span className="block text-xs font-normal text-text-muted">
+                              {t("planning.periodCount", { count: periodsInYear(plan, year) })}
+                            </span>
+                          )}
+                        </span>
+                        <span className="flex shrink-0 gap-1">
+                          <button
+                            type="button"
+                            aria-label={t("common.edit")}
+                            onClick={() => openEdit(plan)}
+                            className="rounded-md p-1.5 text-text-muted hover:bg-surface-2 hover:text-text-primary"
+                          >
+                            <Pencil size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={t("common.delete")}
+                            onClick={() => handleDelete(plan)}
+                            className="rounded-md p-1.5 text-text-muted hover:bg-surface-2 hover:text-danger"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
 
-        <WorkDaysCard year={year} />
-      </div>
-
-      <PlanFormModal open={formOpen} onClose={() => setFormOpen(false)} plan={editingPlan} />
+      <PlanFormModal year={year} quarter={quarter} open={formOpen} onClose={() => setFormOpen(false)} plan={editingPlan} />
     </div>
   );
 }

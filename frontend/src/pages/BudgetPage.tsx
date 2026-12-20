@@ -65,20 +65,19 @@ export function BudgetPage() {
     <div className="space-y-5">
       <AlertBanner />
 
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="min-w-0 flex-1 basis-52">
           <MonthSelector month={month} onChange={setMonth} />
         </div>
-        <YearSelector years={years ?? [now.getFullYear()]} year={year} onChange={setYear} />
+        <YearSelector years={[...new Set([...(years ?? []), now.getFullYear(), year, year - 1, year + 1])].filter(y => y >= 2000 && y <= 2100)} year={year} onChange={setYear} />
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>{t("nav.budget")}</CardTitle>
           <PageActions>
-            <Button onClick={openCreateModal}>
-              <Plus size={16} />
-              {t("common.add")}
+            <Button onClick={openCreateModal} aria-label={t("common.add")} className="px-2.5 sm:px-3.5">
+              <Plus size={16} /><span className="hidden sm:inline">{t("common.add")}</span>
             </Button>
           </PageActions>
         </CardHeader>

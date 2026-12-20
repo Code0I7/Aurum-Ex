@@ -30,14 +30,14 @@ export function BudgetList({ items, onEdit, onDelete }: BudgetListProps) {
 
         return (
           <li key={item.source + item.category_id} className="py-3">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <span
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
                 style={{ backgroundColor: `${item.category_color}26` }}
               >
                 <Icon size={16} style={{ color: item.category_color }} />
               </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
+              <span className="min-w-0 flex-1 basis-32 [overflow-wrap:anywhere] text-sm font-medium text-text-primary">
                 {translateCategoryName(item.category_name)}
                 {/* Откуда лимит. У строки из плана своей записи в бюджетах
                     нет: цифра приходит из «Планирования» и меняется по
@@ -49,7 +49,7 @@ export function BudgetList({ items, onEdit, onDelete }: BudgetListProps) {
                   </span>
                 )}
               </span>
-              <span className="shrink-0 text-sm tabular-nums text-text-primary">
+              <span className="ml-auto flex max-w-full flex-wrap justify-end gap-x-1 text-sm tabular-nums text-text-primary [overflow-wrap:anywhere]">
                 {formatCurrency(spent)} <span className="text-text-muted">/ {formatCurrency(limit)}</span>
               </span>
               {/* Строка из плана правится в «Планировании», а не здесь:
@@ -85,7 +85,12 @@ export function BudgetList({ items, onEdit, onDelete }: BudgetListProps) {
                 </span>
               )}
             </div>
-            <div className="mt-2 flex items-center gap-2 pl-12">
+            {item.daily_kind && item.daily_limit && (
+              <p className="mt-1 text-xs font-medium text-series-1 sm:pl-12 [overflow-wrap:anywhere]">
+                {t(`budget.${item.daily_kind}`)} · {formatCurrency(item.daily_limit)}
+              </p>
+            )}
+            <div className="mt-2 flex items-center gap-2 sm:pl-12">
               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                 <span
                   className="block h-full rounded-full"
@@ -96,7 +101,7 @@ export function BudgetList({ items, onEdit, onDelete }: BudgetListProps) {
                 {item.percent.toFixed(0)}%
               </span>
             </div>
-            <p className="mt-1 pl-12 text-xs" style={{ color: item.is_over_budget ? "var(--danger)" : "var(--text-muted)" }}>
+            <p className="mt-1 sm:pl-12 text-xs [overflow-wrap:anywhere]" style={{ color: item.is_over_budget ? "var(--danger)" : "var(--text-muted)" }}>
               {item.is_over_budget
                 ? t("budget.overBy", { amount: formatCurrency(spent - limit) })
                 : t("budget.remaining", { amount: formatCurrency(limit - spent) })}
