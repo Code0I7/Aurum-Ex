@@ -226,3 +226,30 @@ async def test_holdings_are_listed_by_money_put_in(client: AsyncClient):
 
     names = [row["name"] for row in (await client.get("/investments/holdings")).json()]
     assert names == ["BBB", "AAA"]
+
+
+async def test_trade_links_and_card_roundtrip(client, account_id):
+    from tests.helpers import txn_payload
+
+    card = {"card_brand": "vtb", "card_last4": "0012", "color": "#001122"}
+    response = await client.patch(f"/accounts/{account_id}", json=card)
+    assert response.status_code == 200, response.text
+    tx = [(await client.post("/transactions", json=txn_payload(account_id))).json()["id"] for _ in range(2)]
+    portfolio = await _portfolio(client)
+    holding = await _holding(client, portfolio["id"])
+    for _ in range(2):
+        await _trade(client, holding["id"], "buy", "1", "500", "2026-01-10")
+    before = (await client.get("/accounts")).json()
+    trades = (await client.get(f"/investments/holdings/{holding['id']}/trades")).json()
+    for trade in trades:
+        path = f"/investments/trades/{trade['id']}/links"
+        assert (await client.put(path, json=tx)).json() == sorted(tx)
+    payload = (await client.get("/backup/export")).json()
+    assert len(payload["trade_links"]) == 4
+    assert (await client.put(path, json=[])).json() == []
+    assert (await client.get("/accounts")).json() == before
+    result = await client.post("/backup/import", json=payload)
+    assert result.status_code == 200, result.text
+    assert sorted((await client.get(path)).json()) == sorted(tx)
+    account = next(a for a in (await client.get("/accounts")).json() if a["id"] == account_id)
+    assert all(account[k] == v for k, v in card.items())

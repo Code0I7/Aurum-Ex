@@ -12,6 +12,7 @@ import {
   useUpdateHolding,
 } from "@/hooks/useInvestments";
 import { useTranslation } from "@/lib/i18n";
+import { TradeLinks } from "./TradeLinks";
 import { formatCurrency, formatQuantity, formatSignedCurrency, formatTransactionDate } from "@/lib/format";
 import type { TradeSide } from "@/types";
 
@@ -250,7 +251,7 @@ export function HoldingDetailModal({ holdingId, onClose }: HoldingDetailModalPro
           <Section title={t("investments.trades")}>
             <ul className="max-h-48 divide-y divide-gridline overflow-y-auto text-sm">
               {(trades ?? []).map((trade) => (
-                <li key={trade.id} className="flex items-center justify-between gap-2 py-1.5">
+                <li key={trade.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                   <span className="min-w-0">
                     <span className="block text-text-secondary">
                       {t(`investments.${trade.side}` as never)} {formatQuantity(trade.quantity)} ×{" "}
@@ -270,6 +271,7 @@ export function HoldingDetailModal({ holdingId, onClose }: HoldingDetailModalPro
                   >
                     <Trash2 size={14} />
                   </button>
+                  <TradeLinks tradeId={trade.id} />
                 </li>
               ))}
             </ul>

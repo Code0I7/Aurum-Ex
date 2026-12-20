@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
+from app.models.crypto import CryptoHolding
 from app.schemas.crypto import (
     CryptoHistoryResponse,
     CryptoHoldingCreate,
@@ -142,3 +144,17 @@ async def read_90d_performance(
     selected — see get_90d_performance's docstring for why this is a
     separate on-demand call instead of a cached field like 7d/30d/1y."""
     return await get_90d_performance(session, portfolio_id)
+
+
+class NetworkUpdate(BaseModel):
+    network: str | None = Field(max_length=64)
+
+
+@router.patch("/holdings/{asset_id}/network")
+async def update_network(asset_id: int, payload: NetworkUpdate, session: AsyncSession = Depends(get_session)):
+    holding = await session.get(CryptoHolding, asset_id)
+    if holding is None:
+        raise HTTPException(404, "Holding not found")
+    holding.network = (payload.network or "").strip() or None
+    await session.commit()
+    return {"status": "ok"}

@@ -61,7 +61,9 @@ export function BackupCard() {
       // as-is. A failed API call throws ApiError with the raw backend detail
       // text (English, unlocalized) instead — never show that, fall back to
       // the generic translated message like every other error path in the app.
-      const text = error instanceof ApiError ? t("backup.importError") : error instanceof Error ? error.message : t("backup.importError");
+      const text = error instanceof ApiError
+        ? t(error.status === 507 ? "backup.space" : error.status === 503 ? "backup.verify" : "backup.importError")
+        : error instanceof Error ? error.message : t("backup.importError");
       setMessage({ kind: "error", text });
     } finally {
       setIsImporting(false);

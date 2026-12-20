@@ -61,7 +61,7 @@ from app.models.work_period import WorkPeriod
 
 # День, относительно которого строится история. Фиксированный, а не
 # сегодняшний: скриншоты должны получаться одинаковыми при любом повторе.
-TODAY = date(2026, 9, 27)
+TODAY = date(2026, 12, 20)
 START = date(2026, 1, 1)
 
 LABELS = {
@@ -272,6 +272,8 @@ async def main(language: str) -> None:
                 bank_id=banks[0].id,
             ),
         )
+        card.card_last4 = "0042"
+        card.color = "#2a78d6"
         session.add_all([card, credit, cash, savings])
         await session.flush()
 

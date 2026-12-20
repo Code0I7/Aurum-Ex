@@ -58,6 +58,8 @@ class Account(Base, TimestampMixin):
         nullable=False,
         default=AccountNature.ASSET,
     )
+    card_brand: Mapped[str | None] = mapped_column(String(50))
+    card_last4: Mapped[str | None] = mapped_column(String(4))
     bank_id: Mapped[int | None] = mapped_column(ForeignKey("banks.id", ondelete="SET NULL"), nullable=True)
 
     # Значение по умолчанию нужно только на уровне БД, чтобы колонка не

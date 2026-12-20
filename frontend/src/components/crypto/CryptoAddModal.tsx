@@ -32,6 +32,7 @@ export function CryptoAddModal({ open, onClose, defaultPortfolioId }: CryptoAddM
   const [searchError, setSearchError] = useState<string | null>(null);
   const [selected, setSelected] = useState<CryptoSearchResult | null>(null);
   const [portfolioId, setPortfolioId] = useState<number | null>(null);
+  const [network, setNetwork] = useState("");
   const [quantity, setQuantity] = useState("");
   const [pricePerUnit, setPricePerUnit] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -42,6 +43,7 @@ export function CryptoAddModal({ open, onClose, defaultPortfolioId }: CryptoAddM
     setQuery("");
     setResults([]);
     setSelected(null);
+    setNetwork("");
     setQuantity("");
     setPricePerUnit("");
     setDate(new Date().toISOString().slice(0, 10));
@@ -93,6 +95,7 @@ export function CryptoAddModal({ open, onClose, defaultPortfolioId }: CryptoAddM
     try {
       await createHolding.mutateAsync({
         portfolio_id: portfolioId,
+        network: network.trim() || null,
         coingecko_id: selected.coingecko_id,
         symbol: selected.symbol,
         name: selected.name,
@@ -182,6 +185,9 @@ export function CryptoAddModal({ open, onClose, defaultPortfolioId }: CryptoAddM
             </div>
           )}
 
+          <label className="block text-sm">{t("card.network")}
+            <Input value={network} maxLength={64} placeholder={t("card.missing")} onChange={e => setNetwork(e.target.value)} />
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="crypto-quantity">{t("crypto.form.quantityLabel")}</Label>

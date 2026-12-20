@@ -5,10 +5,13 @@
 списание при продаже устроены одинаково для акции и для монеты, и разводить
 их по разным адресам значило бы обещать разницу, которой нет.
 """
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
+from app.models.investment import InvestmentTrade, TradeLink
+from app.models.transaction import Transaction
 from app.schemas.investment import (
     HoldingCreate,
     HoldingDetail,
@@ -143,3 +146,21 @@ async def update_trade_route(
 @router.delete("/trades/{trade_id}", response_model=HoldingRead)
 async def delete_trade_route(trade_id: int, session: AsyncSession = Depends(get_session)) -> HoldingRead:
     return await delete_trade(session, trade_id)
+
+
+@router.get("/trades/{trade_id}/links")
+async def trade_links(trade_id: int, session: AsyncSession = Depends(get_session)) -> list[int]:
+    return list(await session.scalars(select(TradeLink.transaction_id).where(TradeLink.trade_id == trade_id)))
+
+
+@router.put("/trades/{trade_id}/links")
+async def replace_links(trade_id: int, ids: list[int], session: AsyncSession = Depends(get_session)):
+    if not await session.get(InvestmentTrade, trade_id, with_for_update=True):
+        raise HTTPException(404, "Trade not found")
+    found = set(await session.scalars(select(Transaction.id).where(Transaction.id.in_(ids)).with_for_update()))
+    if found != set(ids):
+        raise HTTPException(422, "Unknown transaction")
+    await session.execute(delete(TradeLink).where(TradeLink.trade_id == trade_id))
+    session.add_all(TradeLink(trade_id=trade_id, transaction_id=i) for i in found)
+    await session.commit()
+    return sorted(found)

@@ -38,7 +38,7 @@ interface Slice {
 function buildSlices(holdings: CryptoHolding[]): Slice[] {
   const priced = holdings
     .filter((h) => h.value !== null && Number(h.value) > 0)
-    .map((h) => ({ key: String(h.asset_id), name: h.name, symbol: h.symbol, amount: Number(h.value) }))
+    .map((h) => ({ key: String(h.asset_id), name: h.name, symbol: h.network ? h.symbol + " · " + h.network : h.symbol, amount: Number(h.value) }))
     .sort((a, b) => b.amount - a.amount);
 
   const top = priced.slice(0, MAX_SLICES).map((item, index) => ({ ...item, color: SERIES_COLORS[index] }));

@@ -1,3 +1,4 @@
+import { CardPreview } from "./CardPreview";
 import { Archive, ArchiveRestore, Banknote, Bitcoin, CreditCard, Landmark, Package, Pencil, PiggyBank, TrendingUp, Trash2, Wallet, type LucideIcon } from "lucide-react";
 import { formatCurrency, formatTransactionDate } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
@@ -41,11 +42,9 @@ export function AccountList({ items, onEdit, onToggleArchived, onDelete }: Accou
         const reserved = Number(account.reserved ?? 0);
 
         return (
-          <li key={account.id} className={`flex items-center gap-3 py-3 ${account.is_archived ? "opacity-50" : ""}`}>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-2">
-              <Icon size={16} className="text-text-secondary" />
-            </span>
-            <span className="min-w-0 flex-1">
+          <li key={account.id} className={`flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap ${account.is_archived ? "opacity-50" : ""}`}>
+            <CardPreview account={account} icon={Icon} />
+            <span className="min-w-0 flex-1 basis-16 sm:basis-0">
               <span className="flex items-center gap-1.5 truncate text-sm font-medium text-text-primary">
                 {account.name}
                 {account.is_archived && (
@@ -74,7 +73,7 @@ export function AccountList({ items, onEdit, onToggleArchived, onDelete }: Accou
                     счёт. В списке он был бы четвёртым числом в строке. */}
               </span>
             </span>
-            <span className="shrink-0 text-right">
+            <span className="min-w-0 max-w-full text-right [overflow-wrap:anywhere]">
               <span
                 className="block text-sm font-medium tabular-nums"
                 style={{ color: balance < 0 ? "var(--danger)" : "var(--text-primary)" }}
@@ -100,7 +99,7 @@ export function AccountList({ items, onEdit, onToggleArchived, onDelete }: Accou
                 </span>
               )}
             </span>
-            <span className="flex shrink-0 gap-1">
+            <span className="ml-auto flex shrink-0 gap-1">
               <button
                 type="button"
                 aria-label={account.is_archived ? t("account.unarchiveLabel") : t("account.archiveLabel")}

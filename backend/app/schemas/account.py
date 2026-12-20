@@ -35,6 +35,8 @@ class AccountBase(BaseModel):
     # Optional on input: the service fills it in from `kind` (credit cards
     # and loans become liabilities) unless the user overrides it.
     nature: AccountNature | None = None
+    card_brand: str | None = Field(default=None, max_length=50)
+    card_last4: str | None = Field(default=None, pattern=r"^[0-9]{4}$")
     bank_id: int | None = None
     # None означает "как в настройках приложения". Литерала здесь быть не
     # должно: базовую валюту выбирает пользователь, и зашитый в схему код
@@ -56,6 +58,8 @@ class AccountUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     kind: AccountKind | None = None
     nature: AccountNature | None = None
+    card_brand: str | None = Field(default=None, max_length=50)
+    card_last4: str | None = Field(default=None, pattern=r"^[0-9]{4}$")
     bank_id: int | None = None
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     opening_balance: Decimal | None = None

@@ -38,6 +38,8 @@ export interface Account {
   // Актив или обязательство — отдельная ось от вида счёта: рассрочка ведёт
   // себя как кредитная карта, хотя по названию об этом ничего не сказано.
   nature: AccountNature;
+  card_brand?: string | null;
+  card_last4?: string | null;
   bank_id: number | null;
   bank: Bank | null;
   currency: string;
@@ -72,9 +74,12 @@ export interface AccountWithBalance extends Account {
 }
 
 export interface AccountInput {
+  color?: string | null;
   name: string;
   kind: AccountKind;
   // Банк, в котором открыт счёт. Необязателен: наличные и копилка ничьи.
+  card_brand?: string | null;
+  card_last4?: string | null;
   bank_id?: number | null;
   // Деньги, лежавшие на счёте до первой записи, и день, с которого счёт
   // считается открытым. Часть остатка, но не доход.
@@ -985,6 +990,7 @@ export interface CryptoPortfolioInput {
 export interface CryptoHolding {
   asset_id: number;
   portfolio_id: number;
+  network?: string | null;
   coingecko_id: string;
   symbol: string;
   name: string;
@@ -1015,6 +1021,7 @@ export interface CryptoHoldingCreateInput {
   // none exists yet — see services/crypto_service.py's
   // get_or_create_default_portfolio).
   portfolio_id?: number | null;
+  network?: string | null;
   coingecko_id: string;
   symbol: string;
   name: string;

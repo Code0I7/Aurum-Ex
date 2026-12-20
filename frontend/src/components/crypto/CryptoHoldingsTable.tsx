@@ -88,7 +88,7 @@ export function CryptoHoldingsTable({
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium text-text-primary">{holding.name}</span>
                       <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                        {holding.symbol}
+                        {holding.symbol} · {holding.network || t("card.missing")}
                         {portfoliosById && (
                           <span className="flex items-center gap-1 truncate">
                             <span

@@ -245,6 +245,7 @@ def _to_read(holding: CryptoHolding) -> CryptoHoldingRead:
     return CryptoHoldingRead(
         asset_id=holding.asset_id,
         portfolio_id=holding.portfolio_id,
+        network=holding.network,
         coingecko_id=holding.coingecko_id,
         symbol=holding.symbol,
         name=holding.name,
@@ -475,6 +476,7 @@ async def create_holding(session: AsyncSession, payload: CryptoHoldingCreate) ->
     holding = CryptoHolding(
         asset_id=asset.id,
         portfolio_id=portfolio_id,
+        network=payload.network,
         coingecko_id=payload.coingecko_id,
         symbol=payload.symbol.upper(),
         name=payload.name,
