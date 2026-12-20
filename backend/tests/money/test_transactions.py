@@ -323,6 +323,8 @@ async def test_years_endpoint_spans_earliest_transaction_through_current_year(
     resp = await client.get("/transactions/years")
     current_year = date.today().year
     assert resp.json() == list(range(2021, current_year + 1))
+    planning = await client.get("/plans/years")
+    assert planning.json()["transactions"] == [2021, 2023]
 
 
 async def test_years_endpoint_with_no_transactions_returns_only_current_year(client: AsyncClient):

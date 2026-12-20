@@ -2,6 +2,10 @@ import { api } from "@/api/client";
 import type { HourlyRates } from "@/lib/hours";
 import type { Plan, PlanInput, PlanOverview, Watchlist, WorkPeriod, WorkPeriodInput } from "@/types";
 
+export function fetchPlanYears() {
+  return api.get<{ transactions: number[]; work: number[] }>("/plans/years");
+}
+
 export function fetchPlans() {
   return api.get<Plan[]>("/plans");
 }
