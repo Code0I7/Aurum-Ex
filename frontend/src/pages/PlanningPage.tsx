@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { PillSelector } from "@/components/layout/PillSelector";
 import { YearSelector } from "@/components/layout/YearSelector";
-import { useTransactionYears } from "@/hooks/useTransactions";
+import { useLocalStorageState } from "@/hooks/useLocalStorageState";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryIcon } from "@/lib/icons";
 import { translateCategoryName } from "@/lib/categoryLabels";
@@ -13,7 +13,7 @@ import { PlanTable } from "@/components/planning/PlanTable";
 import { PlanFormModal } from "@/components/planning/PlanFormModal";
 import { WorkDaysCard } from "@/components/planning/WorkDaysCard";
 import { WatchlistCard } from "@/components/planning/WatchlistCard";
-import { useDeletePlan, usePlanOverview, usePlans } from "@/hooks/usePlans";
+import { useDeletePlan, usePlanOverview, usePlans, usePlanYears } from "@/hooks/usePlans";
 import { useTranslation } from "@/lib/i18n";
 import { describeRecurrence } from "@/lib/recurrence";
 import { useSessionState } from "@/hooks/useSessionState";
@@ -53,23 +53,40 @@ function currentAmount(plan: Plan, year: number): string {
 
 export function PlanningPage() {
   const { t, language } = useTranslation();
-  const [year, setYear] = useSessionState("aurum:planning-year", new Date().getFullYear());
+  const current = new Date().getFullYear();
+  const [selected, setYear] = useSessionState("aurum:planning-year", current);
+  const [extra, setExtra] = useLocalStorageState<number[]>("aurum:planning-extra-years", []);
+  const [hidden, setHidden] = useLocalStorageState<number[]>("aurum:planning-hidden-years", []);
   const [tab, setTab] = useSessionState("aurum:planning-tab", "overview");
   const [quarter, setQuarter] = useSessionState("aurum:planning-quarter", Math.floor(new Date().getMonth() / 3) + 1);
-  const { data: years } = useTransactionYears();
+  const { data: years, isSuccess: loaded } = usePlanYears();
   const { data: categories } = useCategories();
   const byId = new Map(categories?.map(c => [c.id, c]));
-  const { data: overview, isLoading, isError } = usePlanOverview(year);
   const { data: plans } = usePlans();
   const deletePlan = useDeletePlan();
+  const protectedYears = new Set([current, ...(years?.transactions ?? [])]);
   const availableYears = [...new Set([
-    ...(years ?? []), year,
-    ...Array.from({ length: 11 }, (_, i) => new Date().getFullYear() + i - 5),
-    year - 1, year + 1,
+    ...protectedYears, current + 1, ...extra, ...(years?.work ?? []),
     ...(plans ?? []).flatMap(p => p.periods.flatMap(period =>
       [period.valid_from, period.valid_to].filter(Boolean).map(d => Number(d?.slice(0, 4)))
     )),
-  ])].filter(y => y >= 1970 && y <= 2200);
+  ])].filter(y => y >= 1970 && y <= 2200 && (protectedYears.has(y) || !hidden.includes(y)));
+  const year = availableYears.includes(selected) ? selected : current;
+  const { data: overview, isLoading, isError } = usePlanOverview(year);
+
+  function addYear(value: number) {
+    setHidden(hidden.filter(y => y !== value));
+    if (!availableYears.includes(value) && !extra.includes(value)) setExtra([...extra, value]);
+    setYear(value);
+  }
+
+  function removeYear(value: number) {
+    if (!loaded || protectedYears.has(value)) return;
+    if (selected === value) setYear(current);
+    setExtra(extra.filter(y => y !== value));
+    setHidden([...hidden, value]);
+  }
+
   const confirm = useConfirm();
 
   // Только планы, действующие в выбранном году. Плана «связь 700 ₽»
@@ -130,7 +147,8 @@ export function PlanningPage() {
               { value: 0, label: t("planning.fullYear") },
             ]} />
           )}
-          <YearSelector years={availableYears} year={year} onChange={setYear} />
+          <YearSelector years={availableYears} year={year} onChange={setYear}
+            onAdd={addYear} onRemove={removeYear} canRemove={y => loaded && !protectedYears.has(y)} />
         </div>
       </div>
       {tab === "time" ? <WorkDaysCard year={year} /> : (

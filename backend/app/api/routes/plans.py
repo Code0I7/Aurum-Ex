@@ -6,9 +6,12 @@
 один ресурс значило бы заставить выбирать между предупреждением и прогнозом.
 """
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import extract, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
+from app.models.transaction import Transaction
+from app.models.work_period import WorkPeriod
 from app.schemas.plan import (
     MonthCellOut,
     PlanCreate,
@@ -50,6 +53,15 @@ async def read_plans(session: AsyncSession = Depends(get_session)) -> list[PlanR
         )
         for plan in plans
     ]
+
+
+@router.get("/years")
+async def read_plan_years(session: AsyncSession = Depends(get_session)) -> dict[str, list[int]]:
+    # В общем календаре есть промежуточные годы без операций.
+    year = extract("year", Transaction.date)
+    transactions = await session.scalars(select(year).distinct().order_by(year))
+    work = await session.scalars(select(WorkPeriod.year).distinct().order_by(WorkPeriod.year))
+    return {"transactions": [int(value) for value in transactions], "work": list(work)}
 
 
 @router.get("/overview", response_model=PlanOverviewOut)

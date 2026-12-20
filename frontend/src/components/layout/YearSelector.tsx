@@ -1,6 +1,6 @@
 import { DateField } from "@/components/ui/DateField";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import type { CustomDateRange } from "@/lib/dateRange";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -9,11 +9,15 @@ interface YearDropdownProps {
   years: number[];
   year: number;
   onChange: (year: number) => void;
+  onAdd?: (year: number) => void;
+  onRemove?: (year: number) => void;
+  canRemove?: (year: number) => boolean;
 }
 
 /** Compact single-year dropdown, most recent year first. Shared building
  * block behind YearSelector below. */
-function YearDropdown({ years, year, onChange }: YearDropdownProps) {
+function YearDropdown({ years, year, onChange, onAdd, onRemove, canRemove }: YearDropdownProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const sortedYears = [...years].sort((a, b) => b - a);
@@ -41,7 +45,7 @@ function YearDropdown({ years, year, onChange }: YearDropdownProps) {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-haspopup="listbox"
+        aria-haspopup={onAdd ? "dialog" : "listbox"}
         aria-expanded={open}
         className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-1 pl-3 pr-[var(--field-icon-inset)] text-sm font-medium text-text-primary transition-colors hover:bg-surface-2"
       >
@@ -50,18 +54,31 @@ function YearDropdown({ years, year, onChange }: YearDropdownProps) {
       </button>
 
       {open && (
-        <ul
-          role="listbox"
-          className="absolute right-0 top-full z-20 mt-1.5 max-h-64 w-24 overflow-y-auto rounded-lg border border-border bg-surface-1 py-1 shadow-lg"
-        >
+        <div role={onAdd ? "dialog" : undefined} aria-label={onAdd ? t("planning.addYear") : undefined}
+          className={cn("absolute right-0 top-full z-20 mt-1.5 rounded-lg border border-border bg-surface-1 py-1 shadow-lg", onAdd ? "w-28" : "w-24")}>
+          {onAdd && (
+            <form className="flex items-center border-b border-border px-1 pb-1" onSubmit={event => {
+              event.preventDefault();
+              onAdd(Number(new FormData(event.currentTarget).get("year")));
+              setOpen(false);
+            }}>
+              <input name="year" type="number" min={1970} max={2200} required placeholder={String(year)}
+                aria-label={t("planning.addYear")} className="h-8 min-w-0 flex-1 rounded-md bg-surface-2 px-2 text-sm" />
+              <button type="submit" aria-label={t("planning.addYear")} className="grid size-8 place-items-center rounded-md text-accent hover:bg-surface-2">
+                <Plus size={16} />
+              </button>
+            </form>
+          )}
+          <ul role={onAdd ? undefined : "listbox"} className="max-h-64 overflow-y-auto">
           {sortedYears.map((value) => {
             const active = value === year;
             return (
-              <li key={value}>
+              <li key={value} className="flex items-center">
                 <button
                   type="button"
-                  role="option"
-                  aria-selected={active}
+                  role={onAdd ? undefined : "option"}
+                  aria-current={onAdd && active ? "true" : undefined}
+                  aria-selected={onAdd ? undefined : active}
                   onClick={() => {
                     onChange(value);
                     setOpen(false);
@@ -73,10 +90,19 @@ function YearDropdown({ years, year, onChange }: YearDropdownProps) {
                 >
                   {value}
                 </button>
+                {onRemove && canRemove?.(value) && (
+                  <button type="button" onClick={() => onRemove(value)}
+                    title={t("planning.removeYear", { year: value })}
+                    aria-label={t("planning.removeYear", { year: value })}
+                    className="mr-1 grid size-8 shrink-0 place-items-center rounded-md text-text-muted hover:bg-surface-2 hover:text-danger">
+                    <X size={14} />
+                  </button>
+                )}
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </div>
       )}
     </div>
   );

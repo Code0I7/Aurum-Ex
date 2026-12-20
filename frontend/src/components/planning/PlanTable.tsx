@@ -7,6 +7,7 @@ import { getShowCents, useTranslation } from "@/lib/i18n";
 import { formatCurrency, formatSignedCurrency, getIntlLocale, getMonthLabels } from "@/lib/format";
 import { translateCategoryName } from "@/lib/categoryLabels";
 import type { PlanMonthCell, PlanOverview, PlanRow } from "@/types";
+import { cn } from "@/lib/utils";
 import "./PlanTable.css";
 
 type Values = { planned: number; actual: number; deviation: number };
@@ -95,9 +96,8 @@ export function PlanTable({ overview, quarter }: { overview: PlanOverview; quart
           return (
             <Card key={id} className="p-3 sm:p-4 [overflow-wrap:anywhere]">
               <div className="flex items-center gap-2 text-xs font-medium uppercase text-text-secondary">
-                {id === "free" && <Icon size={16} className="shrink-0 text-series-1" />}
                 {label}
-                {id !== "free" && <Icon size={16} className={id === "expense" ? "shrink-0 text-danger" : "shrink-0 text-success"} />}
+                <Icon size={16} className={cn("shrink-0", id === "free" ? "text-series-1" : id === "expense" ? "text-danger" : "text-success")} />
               </div>
               <p className="my-1 text-xl font-semibold tabular-nums xl:text-2xl" title={labels[1]}>{formatCurrency(values.actual)}</p>
               <div className="flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">

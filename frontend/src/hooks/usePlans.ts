@@ -4,6 +4,7 @@ import {
   deletePlan,
   fetchPlanOverview,
   fetchPlans,
+  fetchPlanYears,
   fetchWatchlist,
   fetchHourlyRates,
   fetchWorkPeriods,
@@ -20,6 +21,10 @@ function useInvalidatePlans() {
       queryClient.invalidateQueries({ queryKey: [key] });
     }
   };
+}
+
+export function usePlanYears() {
+  return useQuery({ queryKey: ["plans", "years"], queryFn: fetchPlanYears });
 }
 
 export function usePlans() {
