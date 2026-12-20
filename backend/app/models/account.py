@@ -58,6 +58,7 @@ class Account(Base, TimestampMixin):
         nullable=False,
         default=AccountNature.ASSET,
     )
+    card_scheme: Mapped[str | None] = mapped_column(String(16))
     card_brand: Mapped[str | None] = mapped_column(String(50))
     card_last4: Mapped[str | None] = mapped_column(String(4))
     bank_id: Mapped[int | None] = mapped_column(ForeignKey("banks.id", ondelete="SET NULL"), nullable=True)

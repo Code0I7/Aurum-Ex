@@ -29,6 +29,9 @@ export interface Bank {
   sort_order: number;
 }
 
+export const cardSchemes = ["mir", "visa", "mastercard", "unionpay", "amex", "jcb", "discover", "maestro"] as const;
+export type CardScheme = typeof cardSchemes[number];
+
 export interface Account {
   id: number;
   name: string;
@@ -38,6 +41,7 @@ export interface Account {
   // Актив или обязательство — отдельная ось от вида счёта: рассрочка ведёт
   // себя как кредитная карта, хотя по названию об этом ничего не сказано.
   nature: AccountNature;
+  card_scheme?: CardScheme | null;
   card_brand?: string | null;
   card_last4?: string | null;
   bank_id: number | null;
@@ -78,6 +82,7 @@ export interface AccountInput {
   name: string;
   kind: AccountKind;
   // Банк, в котором открыт счёт. Необязателен: наличные и копилка ничьи.
+  card_scheme?: CardScheme | null;
   card_brand?: string | null;
   card_last4?: string | null;
   bank_id?: number | null;

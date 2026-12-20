@@ -18,6 +18,10 @@ from app.services.backup_service import build_backup, restore_backup
 
 def checksum(payload: BackupPayload) -> str:
     data = payload.model_dump(mode="json", exclude={"checksum"})
+    # Preserve the digest of exports made before payment schemes were added.
+    for account in data["accounts"]:
+        if account.get("card_scheme") is None:
+            account.pop("card_scheme", None)
     for rows in data.values():
         if isinstance(rows, list):
             for row in rows:

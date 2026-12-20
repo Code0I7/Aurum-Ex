@@ -1,5 +1,6 @@
 import { CategoryColorPicker } from "@/components/categories/CategoryColorPicker";
-import { brands, detectBrand } from "./cardBrands";
+import { cardSchemes } from "@/types";
+import { brands, detectBrand, detectScheme } from "./cardBrands";
 import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -24,7 +25,7 @@ const EMPTY_FORM = {
   name: "",
   kind: "checking" as AccountKind,
   currency: "",
-  bank_id: "", bin: "", brand: "", last: "", color: "",
+  bank_id: "", scheme: "", bin: "", brand: "", last: "", color: "",
   opening_balance: "",
   opening_date: "",
   default_tx_fee: "",
@@ -48,7 +49,7 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
     setForm(
       account
         ? {
-            name: account.name, bin: "", brand: account.card_brand ?? "",
+            name: account.name, scheme: "", bin: "", brand: account.card_brand ?? "",
             last: account.card_last4 ?? "", color: account.color ?? "",
             kind: account.kind,
             currency: account.currency,
@@ -68,6 +69,7 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
 
   const bank = banks?.find(b => String(b.id) === form.bank_id);
   const suggested = detectBrand(bank?.name ?? "", form.bin) ?? detectBrand(form.name);
+  const detectedScheme = form.bin ? detectScheme(form.bin) : account?.card_scheme ?? null;
   const chosen = form.brand ? brands.find(b => b.id === form.brand) : suggested;
   const isSaving = createAccount.isPending || updateAccount.isPending;
   // Настоящая смена валюты, а не то же значение, пришедшее вместе с
@@ -83,6 +85,7 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
     // пустая дата — «до начала учёта», и на сервере она так и хранится.
     const payload = {
       name: form.name, kind: form.kind, currency: form.currency,
+      card_scheme: form.scheme ? cardSchemes.find(id => id === form.scheme) ?? null : detectedScheme,
       card_brand: form.brand || (form.bin ? suggested?.id : null) || null,
       card_last4: form.last || null,
       color: form.color || null,
@@ -233,6 +236,16 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
                 <option value="none">{t("card.none")}</option>
                 {brands.map(b => <option key={b.id} value={b.id}>{t(`card.${b.id}`)}</option>)}
               </Select>
+            </label>
+            <label className="min-w-0 [overflow-wrap:anywhere]">{t("card.scheme")}
+              <Select value={form.scheme} onChange={e => setForm({ ...form, scheme: e.target.value })}>
+                <option value="">{t("card.auto")}</option>
+                {cardSchemes.map(id => <option key={id} value={id}>{t(`card.scheme.${id}`)}</option>)}
+                <option value="none">{t("card.hideScheme")}</option>
+              </Select>
+              {!form.scheme && <span role="status" className="mt-1 block text-xs text-text-muted">
+                {detectedScheme ? t(`card.scheme.${detectedScheme}`) : t("card.unknownScheme")}
+              </span>}
             </label>
             <label>{t("card.last")}
               <Input inputMode="numeric" autoComplete="off" maxLength={4} pattern="[0-9]{4}"

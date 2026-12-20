@@ -188,3 +188,17 @@ async def test_guard_rejects_damage_and_preserves_safety_history(client, account
     assert (await client.post("/backup/import", json=payload)).status_code == 507
     assert sorted(tmp_path.glob("*.json")) == files
     assert (await client.get("/backup/export")).json()["accounts"][0]["name"] == original
+
+
+async def test_card_scheme_compatibility(client, account_id):
+    path = f"/accounts/{account_id}"
+    assert (await client.patch(path, json={"card_scheme": "123456"})).status_code == 422
+    legacy = (await client.get("/backup/export")).json()
+    for row in legacy["accounts"]:
+        row.pop("card_scheme")
+    assert (await client.patch(path, json={"card_scheme": "visa"})).json()["card_scheme"] == "visa"
+    changed = (await client.get("/backup/export")).json()
+    changed["accounts"][0]["card_scheme"] = "mir"
+    assert (await client.post("/backup/import", json=changed)).status_code == 400
+    assert (await client.post("/backup/import", json=legacy)).status_code == 200
+    assert (await client.get("/accounts")).json()[0]["card_scheme"] is None
