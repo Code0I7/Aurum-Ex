@@ -58,6 +58,12 @@ TEST_DB_NAME = "aurum_test"
 _base_settings = get_settings()
 
 
+@pytest.fixture(autouse=True)
+def safety_directory(tmp_path, monkeypatch):
+    monkeypatch.setenv("AURUM_SAFETY_DIR", str(tmp_path))
+
+
+
 def _url(db_name: str) -> str:
     return (
         f"postgresql+asyncpg://{_base_settings.postgres_user}:{_base_settings.postgres_password}"

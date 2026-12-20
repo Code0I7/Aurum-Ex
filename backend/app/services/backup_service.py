@@ -29,7 +29,7 @@ from app.models.counterparty import Counterparty
 from app.models.credit import CreditRate, CreditTerms
 from app.models.crypto import CryptoHolding, CryptoPortfolio, CryptoTransaction
 from app.models.currency import Currency, ExchangeRate
-from app.models.investment import InvestmentHolding, InvestmentPortfolio, InvestmentTrade
+from app.models.investment import InvestmentHolding, InvestmentPortfolio, InvestmentTrade, TradeLink
 from app.models.goal import Goal, GoalContribution
 from app.models.participant import Participant
 from app.models.plan import Plan, PlanPeriod
@@ -69,6 +69,7 @@ from app.schemas.backup import (
     InvestmentHoldingBackup,
     InvestmentPortfolioBackup,
     InvestmentTradeBackup,
+    TradeLinkBackup,
     ParticipantBackup,
     PlanBackup,
     PlanPeriodBackup,
@@ -182,6 +183,7 @@ async def build_backup(session: AsyncSession) -> BackupPayload:
             InvestmentPortfolioBackup.model_validate(row) for row in investment_portfolios
         ],
         investment_holdings=[InvestmentHoldingBackup.model_validate(row) for row in investment_holdings],
+        trade_links=[TradeLinkBackup.model_validate(row) for row in await session.scalars(select(TradeLink))],
         investment_trades=[InvestmentTradeBackup.model_validate(row) for row in investment_trades],
         widgets=[WidgetBackup.model_validate(row) for row in widgets],
         app_settings=AppSettingsBackup.model_validate(app_settings) if app_settings else AppSettingsBackup(currency="USD"),
@@ -281,16 +283,11 @@ def _validate_references(payload: BackupPayload) -> None:
 
 
 async def _reset_sequence(session: AsyncSession, table: str, rows: list) -> None:
-    """Bulk-inserting rows with explicit ids doesn't advance the table's
-    identity sequence, so the next auto-generated id would collide — bump it
-    to max(id) after a restore. `table` is always one of our five hardcoded
-    table names, never user input."""
-    if not rows:
-        return
-    max_id = max(row.id for row in rows)
-    await session.execute(
-        text(f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), :max_id)"), {"max_id": max_id}
-    )
+    # RESTART rolls back with the data, whereas setval survives a failed restore.
+    sequence = await session.scalar(text("SELECT pg_get_serial_sequence(:table, 'id')"), {"table": table})
+    if sequence:
+        next_id = max(1, max(row.id for row in rows) + 1)
+        await session.execute(text(f"ALTER SEQUENCE {sequence} RESTART WITH {next_id}"))
 
 
 def _categories_parents_first(rows: list) -> list:
@@ -472,33 +469,17 @@ async def restore_backup(session: AsyncSession, payload: BackupPayload) -> None:
         session.add_all(RecurringTransaction(**row.model_dump()) for row in payload.recurring_transactions)
         await session.flush()
 
+        session.add_all(TradeLink(**row.model_dump()) for row in payload.trade_links)
         for row in payload.transactions:
             if row.tag_ids:
                 transactions_by_id[row.id].tags = [tags_by_id[tag_id] for tag_id in row.tag_ids]
-        if any(row.tag_ids for row in payload.transactions):
-            await session.flush()
-
-        await _reset_sequence(session, "accounts", payload.accounts)
-        await _reset_sequence(session, "categories", payload.categories)
-        await _reset_sequence(session, "tags", payload.tags)
-        await _reset_sequence(session, "assets", payload.assets)
-        await _reset_sequence(session, "transactions", payload.transactions)
-        await _reset_sequence(session, "transaction_splits", payload.transaction_splits)
-        await _reset_sequence(
-            session,
-            "transaction_counterparty_splits",
-            payload.transaction_counterparty_splits,
-        )
-        await _reset_sequence(session, "asset_valuations", payload.asset_valuations)
-        # Only needed for explicit-id portfolios from payload — a fallback
-        # portfolio (no payload row) already got its id from the sequence
-        # itself, so the sequence is already correctly positioned for it.
-        await _reset_sequence(session, "crypto_portfolios", payload.crypto_portfolios)
-        await _reset_sequence(session, "crypto_transactions", payload.crypto_transactions)
-        await _reset_sequence(session, "budgets", payload.budgets)
-        await _reset_sequence(session, "goals", payload.goals)
-        await _reset_sequence(session, "goal_contributions", payload.goal_contributions)
-        await _reset_sequence(session, "recurring_transactions", payload.recurring_transactions)
+        await session.flush()
+        # Explicit ids also occur in dictionaries, portfolios and trades.
+        for field in type(payload).model_fields:
+            rows = getattr(payload, field)
+            if isinstance(rows, list) and rows and hasattr(rows[0], "id") and isinstance(rows[0].id, int):
+                table = "dashboard_widgets" if field == "widgets" else field
+                await _reset_sequence(session, table, rows)
 
         # Singleton row — updated in place, not deleted/recreated (no
         # sequence to reset, id is always 1).

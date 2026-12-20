@@ -1,3 +1,7 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { api } from "@/api/client";
 import { Pencil, Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { useCryptoTransactions, useDeleteCryptoTransaction } from "@/hooks/useCrypto";
@@ -22,6 +26,14 @@ export function CryptoTransactionHistoryModal({ open, onClose, holding, hidden, 
   // одинаковым на каждом рендере, иначе React ломается на первом же
   // null вместо холдинга.
   const confirm = useConfirm();
+  const client = useQueryClient();
+  const update = useMutation({
+    mutationFn: (network: string) => api.patch(`/crypto/holdings/${holding?.asset_id}/network`, { network: network.trim() || null }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["crypto-holdings"] });
+      onClose();
+    },
+  });
 
   if (!holding) return null;
 
@@ -36,6 +48,16 @@ export function CryptoTransactionHistoryModal({ open, onClose, holding, hidden, 
 
   return (
     <Dialog open={open} onClose={onClose} title={t("crypto.history.title", { name: holding.name })}>
+      <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={e => {
+        e.preventDefault();
+        update.mutate(String(new FormData(e.currentTarget).get("network") ?? ""));
+      }}>
+        <label className="min-w-0 flex-1 basis-36 text-sm">{t("card.network")}
+          <Input name="network" key={holding.asset_id} defaultValue={holding.network ?? ""} maxLength={64} placeholder={t("card.missing")} />
+        </label>
+        <Button type="submit" disabled={update.isPending}>{t("common.save")}</Button>
+        {update.isError && <p role="alert">{t("card.error")}</p>}
+      </form>
       {isLoading ? (
         <p className="py-6 text-center text-sm text-text-muted">{t("common.loading")}</p>
       ) : !transactions || transactions.length === 0 ? (

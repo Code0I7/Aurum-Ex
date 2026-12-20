@@ -126,7 +126,7 @@ function PerformerTile({
         ) : (
           <span className="h-5 w-5 shrink-0 rounded-full bg-surface-2" />
         )}
-        <p className="truncate text-lg font-semibold text-text-primary">{holding.symbol}</p>
+        <p className="truncate text-lg font-semibold text-text-primary">{holding.symbol}{holding.network && " · " + holding.network}</p>
       </div>
       <p className="mt-0.5 text-sm font-medium tabular-nums" style={{ color }}>
         {percent >= 0 ? "+" : ""}

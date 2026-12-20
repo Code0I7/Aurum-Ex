@@ -136,3 +136,12 @@ class InvestmentTrade(Base, TimestampMixin):
 
     holding: Mapped["InvestmentHolding"] = relationship(back_populates="trades")
     account: Mapped["Account | None"] = relationship()
+
+
+class TradeLink(Base):
+    __tablename__ = "trade_links"
+
+    trade_id: Mapped[int] = mapped_column(ForeignKey("investment_trades.id", ondelete="CASCADE"), primary_key=True)
+    transaction_id: Mapped[int] = mapped_column(
+        ForeignKey("transactions.id", ondelete="CASCADE"), primary_key=True, index=True
+    )

@@ -69,6 +69,7 @@ class CryptoHolding(Base, TimestampMixin):
     # CoinGecko's stable coin id (e.g. "bitcoin") — NOT the ticker symbol,
     # which collides across unrelated coins (CoinGecko lists dozens of
     # differently-named coins that all use e.g. "SOL"-like tickers).
+    network: Mapped[str | None] = mapped_column(String(64))
     coingecko_id: Mapped[str] = mapped_column(String(100), nullable=False)
     # Denormalized from CoinGecko at add-time so the holdings list can
     # render a ticker/name/logo without an extra lookup per row.

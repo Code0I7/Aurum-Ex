@@ -42,6 +42,8 @@ class AccountBackup(BaseModel):
     # Поля Aurum-Ex со значениями по умолчанию — бэкап, снятый до их
     # появления, восстанавливается без правки файла.
     nature: AccountNature = AccountNature.ASSET
+    card_brand: str | None = Field(default=None, max_length=50)
+    card_last4: str | None = Field(default=None, pattern=r"^[0-9]{4}$")
     bank_id: int | None = None
     opening_balance: Decimal = Decimal("0")
     default_tx_fee: Decimal | None = Field(default=None, ge=0, decimal_places=2, max_digits=18)
@@ -221,6 +223,7 @@ class CryptoHoldingBackup(BaseModel):
     # resolves a missing/unknown portfolio_id to an auto-created fallback
     # portfolio (see services/backup_service.py).
     portfolio_id: int | None = None
+    network: str | None = Field(default=None, max_length=64)
     coingecko_id: str
     symbol: str
     name: str
@@ -588,6 +591,13 @@ class InvestmentHoldingBackup(BaseModel):
     is_archived: bool = False
 
 
+class TradeLinkBackup(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    trade_id: int
+    transaction_id: int
+
+
 class InvestmentTradeBackup(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -622,6 +632,7 @@ class BackupPayload(BaseModel):
     checked on import so an incompatible/future file is rejected cleanly
     instead of half-applied."""
 
+    checksum: str | None = None
     aurum_backup_version: int
     exported_at: datetime
     app_version: str
@@ -679,6 +690,7 @@ class BackupPayload(BaseModel):
     work_periods: list[WorkPeriodBackup] = Field(default_factory=list)
     investment_portfolios: list[InvestmentPortfolioBackup] = Field(default_factory=list)
     investment_holdings: list[InvestmentHoldingBackup] = Field(default_factory=list)
+    trade_links: list[TradeLinkBackup] = Field(default_factory=list)
     investment_trades: list[InvestmentTradeBackup] = Field(default_factory=list)
     widgets: list[WidgetBackup] = Field(default_factory=list)
     app_settings: AppSettingsBackup = Field(default_factory=lambda: AppSettingsBackup(currency="USD"))

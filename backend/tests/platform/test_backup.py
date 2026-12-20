@@ -157,3 +157,34 @@ async def test_a_backup_with_a_cycle_is_refused_with_a_reason(
     resp = await client.post("/backup/import", json=payload)
     assert resp.status_code == 400, resp.text
     assert "cycle" in resp.json()["detail"].lower()
+
+
+async def test_guard_rejects_damage_and_preserves_safety_history(client, account_id, tmp_path, monkeypatch):
+    import json
+    from app.services import backup_guard
+
+    payload = (await client.get("/backup/export")).json()
+    original = payload["accounts"][0]["name"]
+    payload["accounts"][0]["name"] = "Broken"
+    assert (await client.post("/backup/import", json=payload)).status_code == 400
+    assert not list(tmp_path.glob("*.json"))
+    payload["accounts"][0]["name"] = original
+    for _ in range(6):
+        result = await client.post("/backup/import", json=payload)
+        assert result.status_code == 200, result.text
+    files = sorted(tmp_path.glob("*.json"))
+    assert len(files) == 5
+    safety = json.loads(files[-1].read_bytes())
+    assert safety["accounts"][0]["name"] == original
+    assert (await client.post("/backup/import", json=safety)).status_code == 200
+
+    def full(_):
+        raise OSError("no space")
+
+    files = sorted(tmp_path.glob("*.json"))
+    monkeypatch.setattr(backup_guard, "save_safety", full)
+    payload.pop("checksum")
+    payload["accounts"][0]["name"] = "Replacement"
+    assert (await client.post("/backup/import", json=payload)).status_code == 507
+    assert sorted(tmp_path.glob("*.json")) == files
+    assert (await client.get("/backup/export")).json()["accounts"][0]["name"] == original

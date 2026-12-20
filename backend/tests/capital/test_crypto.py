@@ -313,6 +313,7 @@ async def test_restoring_a_pre_portfolios_backup_falls_back_to_a_default_portfol
     holding = await _add_bitcoin(client, "1", "40000")
 
     payload = (await client.get("/backup/export")).json()
+    payload.pop("checksum", None)  # Legacy exports predate checksums.
     payload["crypto_portfolios"] = []
     payload["crypto_holdings"][0]["portfolio_id"] = None
 
@@ -708,3 +709,16 @@ async def test_positions_are_priced_fifo_not_by_weighted_average(client: AsyncCl
     # По FIFO осталась вторая партия целиком — по 100 за штуку.
     assert Decimal(position["avg_buy_price"]) == Decimal("100")
     assert Decimal(position["cost_basis"]) == Decimal("400")
+
+
+async def test_network_specific_positions(client, monkeypatch):
+    monkeypatch.setattr(crypto_service, "_fetch_market_data", _fake_fetch({"bitcoin": _point("50000")}))
+    for network in ("Bitcoin", "Lightning"):
+        holding = await _add_bitcoin(client)
+        result = await client.patch(f"/crypto/holdings/{holding['asset_id']}/network", json={"network": network})
+        assert result.status_code == 200, result.text
+    payload = (await client.get("/backup/export")).json()
+    result = await client.post("/backup/import", json=payload)
+    assert result.status_code == 200, result.text
+    rows = (await client.get("/backup/export")).json()["crypto_holdings"]
+    assert sorted(row["network"] for row in rows) == ["Bitcoin", "Lightning"]

@@ -1,3 +1,4 @@
+import { brands, detectBrand } from "./cardBrands";
 import { DateField } from "@/components/ui/DateField";
 import { useEffect, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -22,7 +23,7 @@ const EMPTY_FORM = {
   name: "",
   kind: "checking" as AccountKind,
   currency: "",
-  bank_id: "",
+  bank_id: "", bin: "", brand: "", last: "", color: "",
   opening_balance: "",
   opening_date: "",
   default_tx_fee: "",
@@ -46,7 +47,8 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
     setForm(
       account
         ? {
-            name: account.name,
+            name: account.name, bin: "", brand: account.card_brand ?? "",
+            last: account.card_last4 ?? "", color: account.color ?? "",
             kind: account.kind,
             currency: account.currency,
             bank_id: account.bank_id ? String(account.bank_id) : "",
@@ -63,6 +65,8 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
     setError(null);
   }, [open, account]);
 
+  const suggested = detectBrand(banks?.find(b => String(b.id) === form.bank_id)?.name ?? "", form.bin) ?? detectBrand(form.name);
+  const chosen = form.brand ? brands.find(b => b.id === form.brand) : suggested;
   const isSaving = createAccount.isPending || updateAccount.isPending;
   // Настоящая смена валюты, а не то же значение, пришедшее вместе с
   // остальными полями.
@@ -76,7 +80,10 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
     // и любой выбор из справочника. Пустой начальный остаток — это ноль, а
     // пустая дата — «до начала учёта», и на сервере она так и хранится.
     const payload = {
-      ...form,
+      name: form.name, kind: form.kind, currency: form.currency,
+      card_brand: form.brand || (form.bin ? suggested?.id : null) || null,
+      card_last4: form.last || null,
+      color: form.color || null,
       bank_id: form.bank_id ? Number(form.bank_id) : null,
       opening_balance: form.opening_balance.trim() === "" ? "0" : form.opening_balance,
       opening_date: form.opening_date || null,
@@ -210,6 +217,34 @@ export function AccountFormModal({ open, onClose, account }: AccountFormModalPro
             onCreate={async (name) => (await createBank.mutateAsync({ name })).id}
           />
         </div>
+
+        <details className="min-w-0 rounded-xl border border-gridline p-3 text-sm">
+          <summary className="cursor-pointer">{t("card.title")}{chosen && " · " + t(`card.${chosen.id}`)}</summary>
+          <div className="mt-3 grid min-w-0 gap-3">
+            <label>{t("card.bin")}
+              <Input inputMode="numeric" autoComplete="off" maxLength={8} pattern="[0-9]{6}([0-9]{2})?"
+                value={form.bin} onChange={e => setForm({ ...form, bin: e.target.value.replace(/[^0-9]/g, "") })} />
+            </label>
+            <label>{t("account.form.bankLabel")}
+              <Select value={form.brand} onChange={e => setForm({ ...form, brand: e.target.value })}>
+                <option value="">{t("card.auto")}{suggested && " · " + t(`card.${suggested.id}`)}</option>
+                <option value="none">{t("card.none")}</option>
+                {brands.map(b => <option key={b.id} value={b.id}>{t(`card.${b.id}`)}</option>)}
+              </Select>
+            </label>
+            <label>{t("card.last")}
+              <Input inputMode="numeric" autoComplete="off" maxLength={4} pattern="[0-9]{4}"
+                value={form.last} onChange={e => setForm({ ...form, last: e.target.value.replace(/[^0-9]/g, "") })} />
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex flex-wrap items-center gap-2">{t("card.color")}
+                <input type="color" value={form.color || chosen?.color || "#435069"}
+                  onChange={e => setForm({ ...form, color: e.target.value })} />
+              </label>
+              {form.color && <button type="button" onClick={() => setForm({ ...form, color: "" })}>{t("card.auto")}</button>}
+            </div>
+          </div>
+        </details>
 
         {form.kind === "virtual_card" && (
           <div>

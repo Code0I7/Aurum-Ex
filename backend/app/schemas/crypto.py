@@ -62,6 +62,7 @@ class CryptoHoldingCreate(BaseModel):
     # portfolio (the earliest-created one, auto-created if none exists yet;
     # see services/crypto_service.py's get_or_create_default_portfolio).
     portfolio_id: int | None = None
+    network: str | None = Field(default=None, max_length=64)
     coingecko_id: str = Field(min_length=1, max_length=100)
     symbol: str = Field(min_length=1, max_length=20)
     name: str = Field(min_length=1, max_length=150)
@@ -77,6 +78,7 @@ class CryptoHoldingCreate(BaseModel):
 class CryptoHoldingRead(BaseModel):
     asset_id: int
     portfolio_id: int
+    network: str | None = Field(default=None, max_length=64)
     coingecko_id: str
     symbol: str
     name: str

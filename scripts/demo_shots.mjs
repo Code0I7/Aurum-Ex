@@ -83,6 +83,8 @@ await context.addCookies([{ name: name.trim(), value: value.trim(), url: base }]
 
 await context.addInitScript((value) => {
   window.localStorage.setItem("aurum:language", value);
+  window.localStorage.setItem("aurum:dashboard-spending", "true");
+  window.localStorage.setItem("aurum:report-average-check", "true");
 }, language);
 
 const page = await context.newPage();
