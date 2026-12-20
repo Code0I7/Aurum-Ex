@@ -26,7 +26,7 @@ function tone(delta: number, expense: boolean) {
   return (expense ? delta < 0 : delta > 0) ? "text-success" : "text-danger";
 }
 
-export function PlanTable({ overview, quarter }: { overview: PlanOverview; quarter: number }) {
+export function PlanTable({ overview, quarter, onCell }: { overview: PlanOverview; quarter: number; onCell: (row: PlanRow, month: number) => void }) {
   const { t, language, currency } = useTranslation();
   const { data: categories } = useCategories();
   const byId = new Map(categories?.map(c => [c.id, c]));
@@ -50,7 +50,7 @@ export function PlanTable({ overview, quarter }: { overview: PlanOverview; quart
     const expanded = !collapsed.includes(group.id);
     const category = byId.get(row?.category_id ?? -1);
     const Icon = getCategoryIcon(category?.icon ?? null);
-    const label = row ? translateCategoryName(row.name) : group.label;
+    const label = row ? row.category_id === null ? t("planning.noCategory") : translateCategoryName(row.name) : group.label;
     return (
       <tr key={row ? row.category_id ?? row.path : group.id} className={row ? "" : "summary"}>
         <th scope="row" title={row ? row.path.split(" · ").map(translateCategoryName).join(" · ") : label}>
@@ -65,16 +65,21 @@ export function PlanTable({ overview, quarter }: { overview: PlanOverview; quart
                 {label}
               </span>
             ) : (
-              <button type="button" className="flex min-w-0 items-center gap-1 [overflow-wrap:anywhere]" aria-expanded={expanded}
+              <button type="button" className="flex min-w-0 flex-1 items-center justify-between gap-1 text-left [overflow-wrap:anywhere]" aria-expanded={expanded}
                 onClick={() => setCollapsed(keys => expanded ? [...keys, group.id] : keys.filter(k => k !== group.id))}>
-                <ChevronDown size={14} className={expanded ? "shrink-0" : "shrink-0 -rotate-90"} />{label}
+                {label}<ChevronDown size={16} className={expanded ? "shrink-0" : "shrink-0 -rotate-90"} />
               </button>
             )}
             <span className="plan-key"><span>{labels[0]}</span><span>{labels[1]}</span><span>Δ</span></span>
           </div>
         </th>
         {[...cells.map(c => amounts([c])), amounts(cells)].map(({ planned, actual, deviation }, index) => (
-          <td key={index}>
+          <td key={index} className={row && cells[index] ? "relative" : undefined}>
+            {row && cells[index] && (
+              <button type="button" className="absolute inset-0 w-full cursor-pointer rounded-lg hover:bg-series-1/10 focus-visible:outline-2 focus-visible:outline-series-1"
+                aria-label={`${label}, ${months[cells[index].month - 1]}, ${labels[0]} ${show(planned)}, ${labels[1]} ${show(actual)}`}
+                onClick={() => onCell(row, cells[index].month)} />
+            )}
             <div className="plan-values">
               <span className="text-series-1" title={labels[0]}>{show(planned)}</span>
               <span title={labels[1]}>{show(actual)}</span>
@@ -99,11 +104,11 @@ export function PlanTable({ overview, quarter }: { overview: PlanOverview; quart
                 {label}
                 <Icon size={16} className={cn("shrink-0", id === "free" ? "text-series-1" : id === "expense" ? "text-danger" : "text-success")} />
               </div>
-              <p className="my-1 text-xl font-semibold tabular-nums xl:text-2xl" title={labels[1]}>{formatCurrency(values.actual)}</p>
-              <div className="flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
-                <span className="text-text-secondary">{labels[0]} {formatCurrency(values.planned)}</span>
-                <span className={tone(values.deviation, id === "expense")}>{formatSignedCurrency(values.deviation)}</span>
+              <div className="my-1 flex flex-wrap items-baseline justify-between gap-x-3 text-xl font-semibold tabular-nums xl:text-2xl">
+                <span title={labels[1]}>{formatCurrency(values.actual)}</span>
+                <span title={labels[2]} className={tone(values.deviation, id === "expense")}>{formatSignedCurrency(values.deviation)}</span>
               </div>
+              <span className="text-xs tabular-nums text-text-secondary">{labels[0]} {formatCurrency(values.planned)}</span>
             </Card>
           );
         })}

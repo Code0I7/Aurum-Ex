@@ -11,7 +11,7 @@ which rate applies where.
 from datetime import date as date_
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, String
+from sqlalchemy import JSON, Boolean, Date, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -111,3 +111,4 @@ class AppSettings(Base):
     # Склеивать ли одинаковые траты дня и рисовать ли разделители дней.
     group_repeats_by_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     day_dividers_by_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    planning_years: Mapped[dict[str, bool]] = mapped_column(JSON, nullable=False, default=dict, server_default="{}")

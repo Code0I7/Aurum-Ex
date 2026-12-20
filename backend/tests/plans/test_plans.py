@@ -438,3 +438,24 @@ async def test_the_totals_are_not_doubled_by_the_rollup(client: AsyncClient, acc
     assert Decimal(body["income_totals"][august]["actual"]) == Decimal("31480.55")
     assert Decimal(body["income_totals"][august]["planned"]) == Decimal("20000.00")
     assert Decimal(body["free_totals"][august]["actual"]) == Decimal("31480.55")
+
+
+async def test_planning_years_backup_and_initial_merge(client: AsyncClient):
+    changes = {"2040": True, "2041": False}
+    assert (await client.patch("/plans/years", json=changes)).json()["visibility"] == changes
+    assert (await client.patch("/plans/years?initial=true", json={"2040": False})).json()["visibility"] == changes
+    assert (await client.patch("/plans/years", json={"2300": True})).status_code == 422
+    backup = (await client.get("/backup/export")).json()
+    assert backup["app_settings"]["planning_years"] == changes
+    await client.patch("/plans/years", json={"2040": False})
+    assert (await client.post("/backup/import", json=backup)).status_code == 200
+    assert (await client.get("/plans/years")).json()["visibility"] == changes
+
+
+async def test_month_cell_contributors(client: AsyncClient, categories):
+    category = categories["Dining Out"]["id"]
+    yearly = await _plan(client, category_id=category)
+    extra = await _plan(client, category_id=category, valid_from="2026-09-01", valid_to="2026-09-30")
+    overview = (await client.get("/plans/overview?year=2026")).json()
+    assert _month(overview, "Dining Out", 8)["plan_ids"] == [yearly["id"]]
+    assert set(_month(overview, "Dining Out", 9)["plan_ids"]) == {yearly["id"], extra["id"]}

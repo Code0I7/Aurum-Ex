@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  changePlanYear,
   createPlan,
   deletePlan,
   fetchPlanOverview,
@@ -24,7 +25,16 @@ function useInvalidatePlans() {
 }
 
 export function usePlanYears() {
-  return useQuery({ queryKey: ["plans", "years"], queryFn: fetchPlanYears });
+  return useQuery({ queryKey: ["plans", "years"], queryFn: fetchPlanYears, staleTime: 0, refetchOnWindowFocus: true });
+}
+
+export function useChangePlanYear() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: changePlanYear,
+    onSuccess: years => client.setQueryData(["plans", "years"], years),
+    onSettled: () => client.invalidateQueries({ queryKey: ["plans", "years"] }),
+  });
 }
 
 export function usePlans() {

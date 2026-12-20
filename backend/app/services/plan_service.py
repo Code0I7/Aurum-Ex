@@ -60,6 +60,7 @@ class MonthCell:
 
     year: int
     month: int
+    plan_ids: list[int] = field(default_factory=list)
     planned: Decimal = Decimal("0")
     actual: Decimal = Decimal("0")
 
@@ -373,11 +374,13 @@ async def get_plan_overview(session: AsyncSession, year: int) -> dict:
     # категорию складываются: «связь 700» и «интернет 500» — это две записи,
     # а строка в таблице одна.
     planned: dict[tuple[int | None, int], Decimal] = defaultdict(Decimal)
+    contributors: dict[tuple[int | None, int], list[int]] = defaultdict(list)
     for plan in plans:
         for month in range(1, 13):
             amount = expand_plan(plan, year, month, workdays.get((year, month)))
             if amount:
                 planned[(plan.category_id, month)] += amount
+                contributors[(plan.category_id, month)].append(plan.id)
 
     rows: dict[int | None, PlanRow] = {}
 
@@ -406,7 +409,9 @@ async def get_plan_overview(session: AsyncSession, year: int) -> dict:
         return rows[category_id]
 
     for (category_id, month), amount in planned.items():
-        row_for(category_id).months[month - 1].planned += amount
+        cell = row_for(category_id).months[month - 1]
+        cell.planned += amount
+        cell.plan_ids = contributors[(category_id, month)]
 
     # Категории, на которых вообще стоит хоть один план: по ним решается,
     # к какой строке отнести факт.

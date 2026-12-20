@@ -2,6 +2,7 @@
 from datetime import date as date_
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated
 from uuid import UUID
 
 from app.schemas.account import CardScheme
@@ -318,6 +319,7 @@ class RecurringTransactionBackup(BaseModel):
 
 
 class AppSettingsBackup(BaseModel):
+    planning_years: dict[Annotated[str, Field(pattern=r"^(197[0-9]|19[89][0-9]|2[01][0-9]{2}|2200)$")], bool] = Field(default_factory=dict)
     model_config = ConfigDict(from_attributes=True)
 
     currency: str

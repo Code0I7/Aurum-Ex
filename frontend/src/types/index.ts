@@ -1233,6 +1233,7 @@ export interface PlanInput {
 }
 
 export interface PlanMonthCell {
+  plan_ids: number[];
   month: number;
   planned: string;
   actual: string;
