@@ -5,6 +5,7 @@ import type { BudgetInput } from "@/types";
 function useInvalidateBudgets() {
   const queryClient = useQueryClient();
   return () => {
+    queryClient.invalidateQueries({ queryKey: ["advice"] });
     queryClient.invalidateQueries({ queryKey: ["budgets"] });
     queryClient.invalidateQueries({ queryKey: ["budget-status"] });
     queryClient.invalidateQueries({ queryKey: ["financial-alerts"] });

@@ -35,6 +35,7 @@
 """
 import calendar
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date as date_, timedelta
 from decimal import Decimal
@@ -194,11 +195,8 @@ def plan_anchor(plan: Plan) -> date_:
 def occurrence_dates(plan: Plan, year: int, month: int) -> list[date_]:
     """Даты повторений плана внутри месяца.
 
-    Границы отрезков здесь не проверяются: какой отрезок действует в этом
-    месяце, решает period_for_month, и делает это по месяцу, а не по дню —
-    план, начатый 15-го, действует на весь месяц. Резать его здесь ещё раз,
-    но уже по дням, значило бы считать первый месяц по-другому, чем все
-    остальные.
+    Здесь строится календарь. Для дневных и недельных правил expand_plan
+    оставляет только даты внутри срока, месячный платёж не дробится.
 
     Точка отсчёта задаёт фазу: «каждые две недели» от 5 января — это 5, 19
     января, 2 февраля. До неё повторения тоже считаются — фаза у них та же,
@@ -281,69 +279,43 @@ def _roll_up_branches(rows: list[PlanRow], tree) -> None:
             cell.actual = sum((child[index][1] for child in children), cell.actual)
 
 
-def period_for_month(plan: Plan, year: int, month: int):
-    """Отрезок плана, действующий в этом месяце, или None.
-
-    Границы сравниваются по месяцу, а не по дню: отрезок, начатый 15-го,
-    действует на весь месяц. Половинчатый месяц требовал бы делить сумму на
-    дни, а «связь 700 ₽ с середины марта» всё равно стоит 700.
-
-    Перекрытий между отрезками не бывает — это проверяет схема, — поэтому
-    подходящий ровно один, и брать первый найденный безопасно.
-    """
-    first = date_(year, month, 1)
-    last = date_(year, month, days_in_month(year, month))
-    for period in plan.periods:
-        if period.valid_from > last:
+def monthly_parts(
+    plan: Plan, year: int, month: int, workdays: int | None, active_on: date_ | None = None,
+) -> Iterator[tuple[date_, date_, Decimal, Decimal]]:
+    """Сумма и включительные границы каждого применимого отрезка."""
+    if not plan.is_active or not plan.periods:
+        return
+    days = days_in_month(year, month)
+    first, last = date_(year, month, 1), date_(year, month, days)
+    periods = [p for p in plan.periods if p.valid_from <= last and (p.valid_to is None or p.valid_to >= first)]
+    if not periods:
+        return
+    occurrences = occurrence_dates(plan, year, month)
+    for period in sorted(periods, key=lambda p: p.valid_from):
+        start = max(first, period.valid_from)
+        end = min(last, period.valid_to or last)
+        if active_on and not start <= active_on <= end:
             continue
-        if period.valid_to is not None and period.valid_to < first:
-            continue
-        return period
-    return None
+        if plan.kind is PlanFrequency.ONE_OFF:
+            count = int(period.valid_from >= first)
+        elif plan.workdays_only:
+            # В табеле только итог месяца, без конкретных смен. Разность
+            # накопленных долей не удваивает дни при смене ставки в середине.
+            n = workdays if workdays is not None else days
+            count = round(n * end.day / days) - round(n * (start.day - 1) / days)
+        elif plan.kind in (PlanFrequency.DAY, PlanFrequency.WEEK):
+            count = sum(start <= day <= end for day in occurrences)
+        else:
+            # Ежемесячный платёж на 700 с 15 числа всё равно стоит 700.
+            count = len(occurrences)
+        if count:
+            yield start, end, period.amount * count, period.amount
+        if plan.kind in (PlanFrequency.MONTH, PlanFrequency.YEAR, PlanFrequency.ONE_OFF):
+            break
 
 
-def expand_plan(
-    plan: Plan,
-    year: int,
-    month: int,
-    workdays: int | None = None,
-) -> Decimal:
-    """Сколько этот план обещает на конкретный месяц.
-
-    Ноль означает «в этом месяце план не действует» — он ещё не начался,
-    уже отменён или это разовая покупка другого месяца.
-    """
-    if not plan.is_active:
-        return Decimal("0")
-
-    period = period_for_month(plan, year, month)
-    if period is None:
-        return Decimal("0")
-
-    if plan.kind is PlanFrequency.ONE_OFF:
-        # Разовая покупка стоит в своём месяце и больше нигде.
-        return (
-            period.amount
-            if (period.valid_from.year, period.valid_from.month) == (year, month)
-            else Decimal("0")
-        )
-
-    # «По отработанным дням» стоит особняком: это не календарное правило, а
-    # факт из work_periods. Он вводится руками и появляется задним числом —
-    # зато верен при любом графике, чего календарные «пн-пт» не дают ни
-    # вахте, ни суткам через двое.
-    #
-    # Если план так помечен, а дней на месяц не введено, считаем по
-    # календарным: лучше приблизительно, чем никак. Ноль дал бы пустой план
-    # там, где траты есть, и человек искал бы ошибку в фактах.
-    if plan.workdays_only:
-        if workdays is not None:
-            return period.amount * workdays
-        return period.amount * days_in_month(year, month)
-
-    # Всё остальное — расписание: сумма за одно повторение, умноженная на
-    # число повторений, попавших в месяц.
-    return period.amount * len(occurrence_dates(plan, year, month))
+def expand_plan(plan: Plan, year: int, month: int, workdays: int | None = None) -> Decimal:
+    return sum((amount for _, _, amount, _ in monthly_parts(plan, year, month, workdays)), Decimal("0"))
 
 
 async def workdays_by_month(session: AsyncSession, year: int) -> dict[tuple[int, int], int]:

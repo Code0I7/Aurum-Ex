@@ -20,6 +20,7 @@ export function PillSelector<T extends string | number>({ options, value, onChan
           <button
             key={option.value}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
               "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",

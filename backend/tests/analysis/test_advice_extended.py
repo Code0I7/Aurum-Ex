@@ -65,3 +65,16 @@ async def test_advice_explains_negative_spending_only(client: AsyncClient, accou
     assert (await _items(client))["repayments_above_purchases"] == {"returned": 50, "purchases": 20}
     await client.post("/transactions", json=txn_payload(account_id, date=today, amount="30"))
     assert "repayments_above_purchases" not in await _items(client)
+
+
+async def test_month_end_goal_ignores_later_contributions(client):
+    goal = (await client.post("/goals", json={
+        "name": "Demo", "target_amount": "100", "started_on": "2024-12-01", "planned_on": "2025-01-05",
+    })).json()
+    for day, amount in [("2024-12-31", "20"), ("2025-01-01", "80")]:
+        result = await client.post(f"/goals/{goal['id']}/contributions", json={"date": day, "amount": amount})
+        assert result.status_code == 201
+    rows = (await client.get("/advice?year=2024&month=12")).json()["items"]
+    assert next(i for i in rows if i["key"] == "goal_due_soon")["params"]["amount"] == 80
+    rows = (await client.get("/advice?year=2025&month=1")).json()["items"]
+    assert any(i["key"] == "goal_reached" for i in rows)

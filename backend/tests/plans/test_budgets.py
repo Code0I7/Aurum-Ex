@@ -252,3 +252,54 @@ async def test_advice_stops_asking_for_a_budget_a_plan_already_covers(
     advice = (await client.get("/advice", params={"year": 2026, "month": 3})).json()
     unbudgeted = [item for item in advice["items"] if item["key"] == "unbudgeted_top_category"]
     assert all(item["params"]["category"] != "Groceries" for item in unbudgeted)
+
+
+async def test_daily_window_inclusive_end_and_history(client, account_id, categories, monkeypatch):
+    from datetime import date
+    from app.services import budget_service
+
+    class Clock(date):
+        day_number = 10
+
+        @classmethod
+        def today(cls):
+            return cls(2025, 6, cls.day_number)
+
+    monkeypatch.setattr(budget_service, "date", Clock)
+    cid = categories["Groceries"]["id"]
+    result = await client.post("/plans", json={
+        "category_id": cid, "kind": "day",
+        "periods": [{"amount": "100", "valid_from": "2025-06-02", "valid_to": "2025-06-10"}],
+    })
+    assert result.status_code == 201, result.text
+    for day in [1, 3, 10, 11]:
+        await client.post("/transactions", json=txn_payload(account_id, category_id=cid, date=f"2025-06-{day:02d}"))
+    url = "/budgets/status?year=2025&month=6"
+    row = (await client.get(url)).json()["items"][0]
+    assert money(row["monthly_limit"]) == 900
+    assert money(row["spent"]) == 20
+    Clock.day_number = 12
+    assert (await client.get(url)).json()["items"] == []
+    history = (await client.get("/plans/overview?year=2025")).json()
+    assert money(history["expense_totals"][5]["planned"]) == 900
+
+
+async def test_repeated_daily_overruns_and_previous_month(client, account_id, categories):
+    cid = categories["Groceries"]["id"]
+    await _plan(client, cid, "100", kind="day", valid_from="2024-01-01", workdays_only=True)
+    await client.put("/work-periods", json={"year": 2024, "month": 12, "hours": "128", "workdays": 16})
+    for day in [20, 25, 26, 31]:
+        await client.post("/transactions", json=txn_payload(
+            account_id, category_id=cid, amount="150", date=f"2024-12-{day}"
+        ))
+    row = (await client.get("/budgets/status?year=2024&month=12")).json()["items"][0]
+    assert row["daily_kind"] == "workday" and money(row["daily_limit"]) == 100
+    assert money(row["monthly_limit"]) == 1600
+    await client.post("/budgets", json={"category_id": cid, "monthly_limit": "2000"})
+    manual = (await client.get("/budgets/status?year=2024&month=12")).json()["items"]
+    assert len(manual) == 1 and manual[0]["source"] == "budget"
+    assert money(manual[0]["daily_limit"]) == 100 and money(manual[0]["monthly_limit"]) == 2000
+    data = (await client.get("/advice?year=2024&month=12")).json()
+    assert next(item for item in data["items"] if item["key"] == "daily_pressure")["params"]["days"] == 3
+    previous = (await client.get("/advice?year=2024&month=11")).json()
+    assert not any(item["key"] == "daily_pressure" for item in previous["items"])

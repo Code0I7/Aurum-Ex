@@ -1,0 +1,65 @@
+.plan-overview { container-type: inline-size; }
+.plan-scroll {
+  overflow-x: auto;
+  scrollbar-color: var(--text-muted) var(--surface-1);
+  scrollbar-width: thin;
+}
+.plan-scroll table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-variant-numeric: tabular-nums;
+  font-size: .8125rem;
+}
+.plan-scroll :is(th,td) {
+  padding: .4rem .55rem;
+  background: var(--surface-1);
+}
+.plan-scroll th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: clamp(8rem, 24cqw, 14rem);
+  text-align: left;
+  font-weight: 400;
+}
+.plan-scroll thead th {
+  text-align: center;
+  font-size: .875rem;
+  font-weight: 600;
+  padding-bottom: .75rem;
+}
+.plan-scroll thead th:first-child { color: var(--text-secondary); }
+.plan-scroll tr > :last-child { font-weight: 600; }
+.plan-scroll .summary > * {
+  padding-block: .65rem;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.plan-scroll tr > :first-child { border-radius: .75rem 0 0 .75rem; }
+.plan-scroll tr > :last-child { border-radius: 0 .75rem .75rem 0; }
+.plan-scroll tfoot .summary > * { background: color-mix(in srgb, var(--series-1) 10%, var(--surface-1)); }
+.plan-scroll tbody tr:not(.summary):hover > * { background: var(--surface-2); }
+.plan-values, .plan-key {
+  display: grid;
+  text-align: right;
+  line-height: 1.35rem;
+  white-space: nowrap;
+}
+.plan-key, thead .plan-values { font-size: .6875rem; color: var(--text-secondary); font-weight: 400; }
+.plan-scroll thead .plan-values { display: none; }
+.plan-scroll td { min-width: 6rem; }
+@container (min-width: 68rem) {
+  .quarter .plan-key { display: none; }
+  .quarter .plan-values, .quarter thead .plan-values {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(max-content, 1fr));
+    column-gap: .6rem;
+  }
+  .quarter th:first-child { min-width: 10rem; }
+  .quarter td { padding-block: .5rem; }
+}
+@container (max-width: 16rem) {
+  /* При масштабе 200% фиксированная категория закрыла бы сам месяц. */
+  .plan-scroll th:first-child { position: static; }
+}

@@ -21,7 +21,10 @@ from app.services.transaction_service import converted_only, counted_only
 from app.schemas.advice import AdviceItem, AdviceResponse
 from app.schemas.dashboard import DashboardSummary
 from app.services.dashboard_service import get_dashboard_summary
-from app.services.goal_service import list_goals
+from app.models.goal import Goal, GoalContribution
+from app.schemas.budget import BudgetStatusResponse
+from app.services.category_rollup import monthly_amounts_by_category
+from app.services.category_tree import load_category_tree
 
 GOAL_REMINDER_DAYS = 14
 UNCATEGORIZED_MIN_COUNT = 3
@@ -48,20 +51,10 @@ def _previous_month(year: int, month: int) -> tuple[int, int]:
 
 async def _category_expense_totals(session: AsyncSession, year: int, month: int) -> dict[int, Decimal]:
     start, end = _month_bounds(year, month)
-    stmt = (
-        # В валюте установки: порог роста задан в ней же.
-        select(Transaction.category_id, func.sum(Transaction.amount_base))
-        .where(
-            Transaction.type == TransactionType.EXPENSE,
-            counted_only(),
-            converted_only(),
-            Transaction.category_id.is_not(None),
-            Transaction.date >= start,
-            Transaction.date <= end,
-        )
-        .group_by(Transaction.category_id)
+    totals = await monthly_amounts_by_category(
+        session, transaction_type=TransactionType.EXPENSE, start_date=start, end_date=end,
     )
-    return {row[0]: row[1] for row in (await session.execute(stmt)).all()}
+    return {category: total for (_, _, category), total in totals.items()}
 
 
 async def _rising_category_advice(session: AsyncSession, year: int, month: int) -> AdviceItem | None:
@@ -128,7 +121,7 @@ async def _rising_category_advice(session: AsyncSession, year: int, month: int) 
     )
 
 
-async def _unbudgeted_top_category_advice(session: AsyncSession, year: int, month: int) -> AdviceItem | None:
+async def _unbudgeted_top_category_advice(session: AsyncSession, year: int, month: int, status: BudgetStatusResponse) -> AdviceItem | None:
     """This month's highest-spending expense category that has no budget.
 
     Лимит у категории может быть не только своим: категория с планом
@@ -141,8 +134,10 @@ async def _unbudgeted_top_category_advice(session: AsyncSession, year: int, mont
     if not current_totals:
         return None
 
-    status = await get_budget_status(session, year, month)
+    tree = await load_category_tree(session)
     budgeted_ids = {item.category_id for item in status.items}
+    for item in status.items:
+        budgeted_ids.update(tree.descendants_of(item.category_id))
 
     for cat_id, amount in sorted(current_totals.items(), key=lambda item: item[1], reverse=True):
         if cat_id in budgeted_ids:
@@ -182,8 +177,17 @@ async def _savings_rate_trend_advice(session: AsyncSession, year: int, month: in
     )
 
 
-async def _budget_pressure_advice(session: AsyncSession, year: int, month: int) -> AdviceItem | None:
-    status = await get_budget_status(session, year, month)
+def _daily_pressure_advice(status: BudgetStatusResponse) -> AdviceItem | None:
+    item = max(status.items, key=lambda row: row.high_days, default=None)
+    if not item or item.high_days < 3 or not item.daily_limit:
+        return None
+    return AdviceItem(
+        key="daily_pressure", tone="warning",
+        params={"category": item.category_name, "amount": float(item.daily_limit), "days": item.high_days},
+    )
+
+
+def _budget_pressure_advice(status: BudgetStatusResponse) -> AdviceItem | None:
     item = max(status.items, key=lambda row: row.percent, default=None)
     if item is None or item.percent < 80:
         return None
@@ -195,18 +199,27 @@ async def _budget_pressure_advice(session: AsyncSession, year: int, month: int) 
     )
 
 
-async def _goal_advice(session: AsyncSession) -> list[AdviceItem]:
-    # Одна цель на каждый тип подсказки, сначала с ближайшей датой.
-    goals = sorted(await list_goals(session), key=lambda g: (g.planned_on or date.max, g.id))
+async def _goal_advice(session: AsyncSession, cutoff: date) -> list[AdviceItem]:
+    # Дата закрытия известна, предыдущие редакции срока и цели не хранятся.
+    saved = func.coalesce(func.sum(GoalContribution.amount), 0)
+    goals = await session.execute(
+        select(Goal, saved)
+        .outerjoin(GoalContribution, (GoalContribution.goal_id == Goal.id) & (GoalContribution.date <= cutoff))
+        .group_by(Goal.id)
+        .order_by(Goal.planned_on.asc().nulls_last(), Goal.id)
+    )
     items: dict[str, AdviceItem] = {}
-    for goal in goals:
-        if goal.status != GoalStatus.ACTIVE:
+    for goal, balance in goals:
+        if goal.status != GoalStatus.ACTIVE and (goal.closed_at is None or goal.closed_at <= cutoff):
             continue
-        if goal.is_reached:
+        if (goal.started_on or goal.created_at.date()) > cutoff:
+            continue
+        remaining = goal.target_amount - balance
+        if remaining <= 0:
             key, tone = "goal_reached", "positive"
-        elif goal.days_to_plan is None or goal.days_to_plan > GOAL_REMINDER_DAYS:
+        elif not goal.planned_on or (goal.planned_on - cutoff).days > GOAL_REMINDER_DAYS:
             continue
-        elif goal.days_to_plan < 0:
+        elif goal.planned_on < cutoff:
             key, tone = "goal_overdue", "warning"
         else:
             key, tone = "goal_due_soon", "neutral"
@@ -215,7 +228,7 @@ async def _goal_advice(session: AsyncSession) -> list[AdviceItem]:
                 key=key, tone=tone,
                 params={
                     "goal": goal.name,
-                    "amount": float(goal.target_amount if goal.is_reached else goal.remaining),
+                    "amount": float(goal.target_amount if remaining <= 0 else remaining),
                     "date": goal.planned_on.isoformat() if goal.planned_on else "",
                 },
             )
@@ -251,18 +264,21 @@ def _repayments_advice(summary: DashboardSummary) -> AdviceItem | None:
     )
 
 
-async def get_advice(session: AsyncSession) -> AdviceResponse:
+async def get_advice(session: AsyncSession, year: int | None = None, month: int | None = None) -> AdviceResponse:
     today = date.today()
-    year, month = today.year, today.month
+    year, month = year or today.year, month or today.month
+    cutoff = min(today, _month_bounds(year, month)[1])
+    status = await get_budget_status(session, year, month)
     current = await get_dashboard_summary(session, year, month)
     candidates = [
         await _rising_category_advice(session, year, month),
-        await _unbudgeted_top_category_advice(session, year, month),
+        await _unbudgeted_top_category_advice(session, year, month, status),
         await _savings_rate_trend_advice(session, year, month, current),
-        await _budget_pressure_advice(session, year, month),
+        _daily_pressure_advice(status),
+        _budget_pressure_advice(status),
         _repayments_advice(current),
         await _uncategorized_advice(session, year, month),
     ]
     items = [item for item in candidates if item is not None]
-    items.extend(await _goal_advice(session))
+    items.extend(await _goal_advice(session, cutoff))
     return AdviceResponse(items=items)

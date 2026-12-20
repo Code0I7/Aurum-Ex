@@ -1,3 +1,7 @@
+import { MonthSelector } from "@/components/layout/MonthSelector";
+import { YearSelector } from "@/components/layout/YearSelector";
+import { useTransactionYears } from "@/hooks/useTransactions";
+import { useSessionState } from "@/hooks/useSessionState";
 import { Lightbulb, TrendingUp, TriangleAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { useAdvice } from "@/hooks/useAdvice";
@@ -25,6 +29,12 @@ const TONE_ICONS: Record<AdviceItem["tone"], typeof Lightbulb> = {
 // ever interpolate raw numbers.
 function adviceMessage(item: AdviceItem, t: ReturnType<typeof useTranslation>["t"]): string {
   switch (item.key) {
+    case "daily_pressure":
+      return t("advice.dailyPressure", {
+        category: translateCategoryName(String(item.params.category)),
+        amount: formatCurrency(Number(item.params.amount)),
+        days: item.params.days,
+      });
     case "goal_reached":
       return t("advice.goalReached", {
         goal: item.params.goal,
@@ -76,17 +86,36 @@ function adviceMessage(item: AdviceItem, t: ReturnType<typeof useTranslation>["t
 
 export function AdvicePage() {
   const { t } = useTranslation();
-  const { data, isLoading } = useAdvice();
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const [year, setYear] = useSessionState("aurum:advice-year", currentYear);
+  const [month, setMonth] = useSessionState("aurum:advice-month", currentMonth);
+  const { data: years } = useTransactionYears();
+  const available = [...new Set([currentYear, currentYear - 1, year, ...(years ?? [])])].filter(y => y <= currentYear);
+  const { data, isLoading, isError } = useAdvice(year, month);
   const items = data?.items ?? [];
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className="min-w-0 flex-1 basis-52">
+          <MonthSelector month={month} onChange={setMonth} maxMonth={year === currentYear ? currentMonth : 12} />
+        </div>
+        <YearSelector years={available} year={year} onChange={value => {
+          setYear(value);
+          if (value === currentYear && month > currentMonth) setMonth(currentMonth);
+        }} />
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>{t("nav.advice")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
+          {(year !== currentYear || month !== currentMonth) && (
+            <p className="mb-3 text-xs text-text-muted">{t("advice.asOf")}</p>
+          )}
+          {isError ? <p role="alert">{t("planning.loadError")}</p> : isLoading ? (
             <p className="py-10 text-center text-sm text-text-muted">{t("common.loading")}</p>
           ) : items.length === 0 ? (
             <p className="py-10 text-center text-sm text-text-muted">{t("advice.empty")}</p>

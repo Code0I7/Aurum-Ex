@@ -37,6 +37,9 @@ class BudgetStatus(BaseModel):
     category_color: str
     category_icon: str | None
     monthly_limit: Decimal
+    daily_limit: Decimal | None = None
+    daily_kind: Literal["day", "weekday", "workday"] | None = None
+    high_days: int = 0
     spent: Decimal
     remaining: Decimal
     # Can exceed 100 — the UI clamps the progress bar fill, not this number,
