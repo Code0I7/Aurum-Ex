@@ -231,7 +231,7 @@ async def test_holdings_are_listed_by_money_put_in(client: AsyncClient):
 async def test_trade_links_and_card_roundtrip(client, account_id):
     from tests.helpers import txn_payload
 
-    card = {"card_brand": "vtb", "card_last4": "0012", "color": "#001122"}
+    card = {"card_scheme": "mir", "card_brand": "vtb", "card_last4": "0012", "color": "#001122"}
     response = await client.patch(f"/accounts/{account_id}", json=card)
     assert response.status_code == 200, response.text
     tx = [(await client.post("/transactions", json=txn_payload(account_id))).json()["id"] for _ in range(2)]

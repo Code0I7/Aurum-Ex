@@ -27,7 +27,17 @@ export function CardPreview({ account, icon: Icon }: { account: Account; icon: L
           {brand ? t(`card.${brand.id}`) : account.bank?.name}
         </div>
         {account.card_last4 && <div className="font-mono tracking-widest">•••• {account.card_last4}</div>}
-        <div className="flex flex-wrap justify-between gap-2 text-sm"><span>{account.name}</span>{account.currency}</div>
+        <div className="flex flex-wrap items-end justify-between gap-2 text-sm">
+          <div className="min-w-0">
+            <div>{account.name}</div>
+            <div className="text-xs text-white/80">{account.currency}</div>
+          </div>
+          {account.card_scheme && (
+            <span className="ml-auto max-w-full rounded-md border border-white/30 bg-black/25 px-2 py-1 text-right text-xs font-semibold tracking-wide">
+              {t(`card.scheme.${account.card_scheme}`)}
+            </span>
+          )}
+        </div>
       </div>
     </Dialog>}
   </>;

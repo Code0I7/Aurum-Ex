@@ -1,9 +1,13 @@
 from datetime import date as date_
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import AccountKind, AccountNature
+
+
+CardScheme = Literal["mir", "visa", "mastercard", "unionpay", "amex", "jcb", "discover", "maestro"]
 
 
 class BankBase(BaseModel):
@@ -35,6 +39,7 @@ class AccountBase(BaseModel):
     # Optional on input: the service fills it in from `kind` (credit cards
     # and loans become liabilities) unless the user overrides it.
     nature: AccountNature | None = None
+    card_scheme: CardScheme | None = None
     card_brand: str | None = Field(default=None, max_length=50)
     card_last4: str | None = Field(default=None, pattern=r"^[0-9]{4}$")
     bank_id: int | None = None
@@ -58,6 +63,7 @@ class AccountUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     kind: AccountKind | None = None
     nature: AccountNature | None = None
+    card_scheme: CardScheme | None = None
     card_brand: str | None = Field(default=None, max_length=50)
     card_last4: str | None = Field(default=None, pattern=r"^[0-9]{4}$")
     bank_id: int | None = None

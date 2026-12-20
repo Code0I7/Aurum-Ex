@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
+from app.schemas.account import CardScheme
 from app.schemas.transaction_template import TransactionTemplateData as TransactionTemplateBackup
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -42,6 +43,7 @@ class AccountBackup(BaseModel):
     # Поля Aurum-Ex со значениями по умолчанию — бэкап, снятый до их
     # появления, восстанавливается без правки файла.
     nature: AccountNature = AccountNature.ASSET
+    card_scheme: CardScheme | None = None
     card_brand: str | None = Field(default=None, max_length=50)
     card_last4: str | None = Field(default=None, pattern=r"^[0-9]{4}$")
     bank_id: int | None = None

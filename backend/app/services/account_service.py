@@ -132,6 +132,7 @@ def _to_read(
         next_charge_date=account.next_charge_date,
         opening_date=account.opening_date,
         allow_negative=account.allow_negative,
+        card_scheme=account.card_scheme,
         card_brand=account.card_brand,
         card_last4=account.card_last4,
         color=account.color,
