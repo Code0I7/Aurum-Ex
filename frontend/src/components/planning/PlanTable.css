@@ -19,7 +19,7 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: clamp(8rem, 24cqw, 14rem);
+  min-width: clamp(11rem, 24cqw, 14rem);
   text-align: left;
   font-weight: 400;
 }

@@ -54,20 +54,23 @@ export function PlanTable({ overview, quarter, onCell }: { overview: PlanOvervie
     return (
       <tr key={row ? row.category_id ?? row.path : group.id} className={row ? "" : "summary"}>
         <th scope="row" title={row ? row.path.split(" · ").map(translateCategoryName).join(" · ") : label}>
-          <div className="flex items-center justify-between gap-1">
+          <div className="flex items-center justify-between gap-3">
             {row || group.id === "free" ? (
               // Отступ только у подписи. Столбцы сумм не сдвигаются вместе с веткой.
               <span className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]" style={{ paddingLeft: Math.min(row?.depth ?? 0, 4) * 10 }}>
-                {category && <span className="grid size-7 shrink-0 place-items-center rounded-full"
+                {category ? <span className="grid size-7 shrink-0 place-items-center rounded-full"
                   style={{ color: category.color, backgroundColor: `color-mix(in srgb, ${category.color} 14%, transparent)` }}>
                   <Icon size={15} />
-                </span>}
-                {label}
+                </span> : <span aria-hidden="true" className="size-7 shrink-0" />}
+                <span>{label}</span>
               </span>
             ) : (
-              <button type="button" className="flex min-w-0 flex-1 items-center justify-between gap-1 text-left [overflow-wrap:anywhere]" aria-expanded={expanded}
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left [overflow-wrap:anywhere]" aria-expanded={expanded}
                 onClick={() => setCollapsed(keys => expanded ? [...keys, group.id] : keys.filter(k => k !== group.id))}>
-                {label}<ChevronDown size={16} className={expanded ? "shrink-0" : "shrink-0 -rotate-90"} />
+                <span className="grid size-7 shrink-0 place-items-center">
+                  <ChevronDown size={16} className={expanded ? undefined : "-rotate-90"} />
+                </span>
+                <span>{label}</span>
               </button>
             )}
             <span className="plan-key"><span>{labels[0]}</span><span>{labels[1]}</span><span>Δ</span></span>
